@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
 }
 
 android {
@@ -26,6 +28,12 @@ android {
             )
         }
     }
+
+    buildFeatures{
+        viewBinding = true
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -45,4 +53,21 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+
+    //Later Added Things
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.android.compiler)
+    // Retrofit
+    implementation(libs.retrofit) // Check for the latest version
+    implementation(libs.converter.gson) // Gson converter for Retrofit
+    // OkHttp (Retrofit uses OkHttp for HTTP calls) - often good to include for logging interceptor
+    implementation(libs.okhttp) // Check for the latest version
+    implementation(libs.logging.interceptor) // For logging API requests/responses (optional but recommended for debugging)
+    implementation(libs.coil)
+    implementation(libs.androidx.navigation.fragment.ktx)
+    implementation(libs.androidx.navigation.ui.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    // Room database
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
 }
