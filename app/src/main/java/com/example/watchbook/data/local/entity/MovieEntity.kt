@@ -14,5 +14,6 @@ data class MovieEntity(
     val posterPath: String?,
     val overview: String?,
     val releaseDate: String?,
-    val pageOrder: Long = System.currentTimeMillis() // Track insertion order for proper pagination
+    val pageOrder: Long = System.currentTimeMillis(), // Track insertion order for proper pagination
+    val isWatched: Boolean = false        // Track if user has marked this movie as watched (stamp collected)
 )

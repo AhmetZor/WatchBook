@@ -9,7 +9,7 @@ import com.example.watchbook.data.local.entity.RemoteKeys
 
 @Database(
     entities = [MovieEntity::class, RemoteKeys::class],
-    version = 2, // Bumped version due to MovieEntity schema change
+    version = 3, // Bumped version due to adding isWatched field to MovieEntity
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

@@ -8,4 +8,10 @@ import kotlinx.coroutines.flow.Flow
 
 interface MovieRepository {
     fun pagedMovies(category: MovieCategory): Flow<PagingData<Movie>>
+    
+    // Stamp Collection System
+    suspend fun toggleWatchedStatus(movieId: Int): Boolean // Returns new watched status
+    suspend fun getMovieById(movieId: Int): Movie?
+    fun getWatchedMovies(): Flow<List<Movie>>
+    fun getWatchedMoviesCount(): Flow<Int>
 }

@@ -81,6 +81,7 @@ class PagedMovieMediator(
                 MovieCategory.Popular    -> api.popularMovies(page)
                 MovieCategory.NowPlaying -> api.nowPlayingMovies(page)
                 MovieCategory.Upcoming   -> api.upcomingMovies(page)
+                MovieCategory.TopRated   -> api.topRatedMovies(page)
             }
 
             Timber.d("API Response - page: ${response.page}, total_pages: ${response.total_pages}, results: ${response.results.size}")

@@ -11,13 +11,28 @@ fun MovieDto.toDomain(): Movie =
         title = title,
         posterPath = posterPath,
         overview = overview,
-        releaseDate = releaseDate
+        releaseDate = releaseDate,
+        isWatched = false  // New movies from API are not watched yet
     )
 
-fun MovieEntity.toDomain() = Movie(id, title, posterPath, overview, releaseDate)
+fun MovieEntity.toDomain() = Movie(
+    id = id,
+    title = title, 
+    posterPath = posterPath, 
+    overview = overview, 
+    releaseDate = releaseDate,
+    isWatched = isWatched  // Preserve watched status from database
+)
 
 fun Movie.toEntity(category: MovieCategory, pageOrder: Long = System.currentTimeMillis()) = MovieEntity(
-    id, category.path, title, posterPath, overview, releaseDate, pageOrder
+    id = id,
+    category = category.path,
+    title = title,
+    posterPath = posterPath,
+    overview = overview,
+    releaseDate = releaseDate,
+    pageOrder = pageOrder,
+    isWatched = isWatched  // Preserve watched status when converting to entity
 )
 
 fun MovieDto.toEntity(category: MovieCategory, pageOrder: Long = System.currentTimeMillis()) = MovieEntity(
@@ -27,5 +42,6 @@ fun MovieDto.toEntity(category: MovieCategory, pageOrder: Long = System.currentT
     posterPath  = posterPath,
     overview    = overview,
     releaseDate = releaseDate,
-    pageOrder   = pageOrder
+    pageOrder   = pageOrder,
+    isWatched   = false     // New movies from API are not watched yet
 )

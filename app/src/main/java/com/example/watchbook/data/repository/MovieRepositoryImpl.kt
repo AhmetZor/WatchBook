@@ -34,4 +34,26 @@ class MovieRepositoryImpl @Inject constructor(
             pagingData.map { it.toDomain() }
         }
     }
+
+    // Stamp Collection System Implementation
+    override suspend fun toggleWatchedStatus(movieId: Int): Boolean {
+        val currentMovie = movieDao.getMovieById(movieId)
+        val newWatchedStatus = !(currentMovie?.isWatched ?: false)
+        movieDao.updateWatchedStatus(movieId, newWatchedStatus)
+        return newWatchedStatus
+    }
+
+    override suspend fun getMovieById(movieId: Int): Movie? {
+        return movieDao.getMovieById(movieId)?.toDomain()
+    }
+
+    override fun getWatchedMovies(): Flow<List<Movie>> {
+        return movieDao.getWatchedMovies().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    override fun getWatchedMoviesCount(): Flow<Int> {
+        return movieDao.getWatchedMoviesCount()
+    }
 }

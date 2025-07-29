@@ -1,7 +1,12 @@
 package com.example.watchbook.domain.model
 
-sealed class MovieCategory(val path: String) {
-    object Popular     : MovieCategory("movie/popular")
-    object NowPlaying  : MovieCategory("movie/now_playing")
-    object Upcoming    : MovieCategory("movie/upcoming")
+sealed class MovieCategory(val path: String, val displayName: String) {
+    object Popular     : MovieCategory("movie/popular", "Popular")
+    object NowPlaying  : MovieCategory("movie/now_playing", "In Theaters")
+    object Upcoming    : MovieCategory("movie/upcoming", "Upcoming")
+    object TopRated    : MovieCategory("movie/top_rated", "Top Rated")
+    
+    companion object {
+        fun getAll() = listOf(Popular, NowPlaying, Upcoming, TopRated)
+    }
 }

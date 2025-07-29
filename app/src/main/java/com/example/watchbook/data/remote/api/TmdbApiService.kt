@@ -24,4 +24,10 @@ interface TmdbApiService {
         @Query("page") page: Int = 1,
         @Query("language") language: String = "en-US"
     ): PagedResponseDto<MovieDto>
+
+    @GET("movie/top_rated")
+    suspend fun topRatedMovies(
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US"
+    ): PagedResponseDto<MovieDto>
 }
