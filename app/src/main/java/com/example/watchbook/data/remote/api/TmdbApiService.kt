@@ -13,5 +13,15 @@ interface TmdbApiService {
         @Query("language") language: String = "en-US"
     ): PagedResponseDto<MovieDto>
 
-    // Endpoints for now_playing / upcoming / detail etc. will come later
+    @GET("movie/now_playing")
+    suspend fun nowPlayingMovies(
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US"
+    ): PagedResponseDto<MovieDto>
+
+    @GET("movie/upcoming")
+    suspend fun upcomingMovies(
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US"
+    ): PagedResponseDto<MovieDto>
 }

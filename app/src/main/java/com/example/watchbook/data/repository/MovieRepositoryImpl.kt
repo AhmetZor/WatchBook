@@ -1,24 +1,37 @@
+// data/repository/MovieRepositoryImpl.kt
 package com.example.watchbook.data.repository
 
+import androidx.paging.*
+import com.example.watchbook.data.local.AppDatabase
+import com.example.watchbook.data.local.dao.MovieDao
 import com.example.watchbook.data.mapper.toDomain
+import com.example.watchbook.data.remote.PagedMovieMediator
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.domain.repository.MovieRepository
-import com.example.watchbook.utils.Resource
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class MovieRepositoryImpl @Inject constructor(
-    private val api: TmdbApiService
+    private val api: TmdbApiService,
+    private val db: AppDatabase,
+    private val movieDao: MovieDao          // you can also get via db.movieDao()
 ) : MovieRepository {
 
-    override fun getMovies(category: MovieCategory): Flow<List<Movie>> = flow {
-        val movies = when (category) {
-            MovieCategory.Popular -> api.popularMovies().results
-            // NowPlaying / Upcoming later
-        }.map { it.toDomain() }
-        emit(movies)
+    @OptIn(ExperimentalPagingApi::class)
+    override fun pagedMovies(category: MovieCategory): Flow<PagingData<Movie>> {
+        val pagingSourceFactory = { movieDao.pagingSource(category.path) }
+
+        return Pager(
+            config = PagingConfig(pageSize = 20),
+            remoteMediator = PagedMovieMediator(category, api, db),
+            pagingSourceFactory = pagingSourceFactory
+        ).flow.map { pagingData ->
+            pagingData.map { it.toDomain() }
+        }
     }
 }

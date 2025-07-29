@@ -13,7 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import timber.log.Timber
 
 @AndroidEntryPoint
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(R.layout.activity_main) {
 
     @Inject
     lateinit var repo: MovieRepository
@@ -21,11 +21,5 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Timber.plant(Timber.DebugTree()) // logging
-
-        lifecycleScope.launchWhenCreated {
-            repo.getMovies(MovieCategory.Popular).collect { list ->
-                Timber.i("First popular title = ${list.firstOrNull()?.title}")
-            }
-        }
     }
 }

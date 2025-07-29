@@ -84,6 +84,11 @@ dependencies {
     // Room database
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.room.paging)
+    ksp(libs.androidx.room.compiler)
+
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.timber)
+
+    implementation(libs.androidx.paging.runtime)
 }
