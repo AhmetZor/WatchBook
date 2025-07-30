@@ -91,11 +91,10 @@ class PagedMovieMediator(
             }
 
             val endOfPaginationReached = page >= response.total_pages
-            
+
             db.withTransaction {
                 if (loadType == LoadType.REFRESH) {
                     Timber.d("Clearing existing data for category: ${category.path}")
-                    movieDao.clearCategory(category.path)
                     keysDao.clearCategory(category.path)
                 }
 
@@ -106,22 +105,22 @@ class PagedMovieMediator(
 
                 // Use consistent ordering based on page and position within page
                 val baseOrder = (page - 1) * 20L * 1000L // Space out pages significantly
-                
+
                 val keys = response.results.map { movieDto ->
                     RemoteKeys(movieDto.id, category.path, prevKey, nextKey)
                 }
-                
+
                 val movies = response.results.mapIndexed { index, movieDto ->
                     val pageOrder = baseOrder + index
                     movieDto.toEntity(category, pageOrder)
                 }
-                
+
                 keysDao.insertAll(keys)
                 movieDao.insertAll(movies)
-                
+
                 Timber.d("Saved ${keys.size} remote keys and ${movies.size} movies with pageOrder starting at $baseOrder")
             }
-            
+
             Timber.d("Load complete - endOfPaginationReached: $endOfPaginationReached")
             MediatorResult.Success(endOfPaginationReached = endOfPaginationReached)
             

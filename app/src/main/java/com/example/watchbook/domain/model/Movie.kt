@@ -6,5 +6,5 @@ data class Movie(
     val posterPath: String?,
     val overview: String?,
     val releaseDate: String?,
-    val isWatched: Boolean = false  // Track if user has marked this movie as watched
+    val isWatched: Boolean = false
 )

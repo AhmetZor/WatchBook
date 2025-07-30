@@ -4,13 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import androidx.paging.map
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.domain.repository.MovieRepository
+import com.example.watchbook.ui.home.MovieSection
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -28,10 +32,36 @@ class HomeViewModel @Inject constructor(
     // All available categories
     val categories = MovieCategory.getAll()
 
-    /** Movies flow that changes based on selected category */
+    // Set to store watched movie IDs for quick lookup
+    private val _watchedMovieIds = MutableStateFlow<Set<Int>>(emptySet())
+    val watchedMovieIds: StateFlow<Set<Int>> = _watchedMovieIds
+
+    // View mode state (true = grid sections, false = list)
+    private val _isGridView = MutableStateFlow(true)
+    val isGridView: StateFlow<Boolean> = _isGridView
+
+    // Sections for grid view
+    private val _movieSections = MutableStateFlow<List<MovieSection>>(emptyList())
+    val movieSections: StateFlow<List<MovieSection>> = _movieSections
+
+    /** Movies flow that changes based on selected category - kept pure without watched status */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val moviesFlow: Flow<PagingData<Movie>> = _selectedCategory.flatMapLatest { category ->
         Timber.d("Loading movies for category: ${category.displayName}")
         repo.pagedMovies(category).cachedIn(viewModelScope)
+    }
+    
+    init {
+        // Observe watched movie IDs and update local state
+        viewModelScope.launch {
+            repo.getWatchedMovieIds().collect { watchedIds ->
+                _watchedMovieIds.value = watchedIds.toSet()
+                Timber.d("Updated watched movie IDs: ${watchedIds.size} movies")
+            }
+        }
+        
+        // Load sections for grid view
+        loadMovieSections()
     }
 
     /** Switch to a different movie category */
@@ -48,8 +78,47 @@ class HomeViewModel @Inject constructor(
             try {
                 val newStatus = repo.toggleWatchedStatus(movie.id)
                 Timber.d("Toggled watched status for ${movie.title}: $newStatus")
+                // The watched IDs flow will automatically update through the init block
             } catch (e: Exception) {
                 Timber.e(e, "Failed to toggle watched status for ${movie.title}")
+            }
+        }
+    }
+    
+    /** Check if a movie is watched */
+    fun isMovieWatched(movieId: Int): Boolean {
+        return _watchedMovieIds.value.contains(movieId)
+    }
+    
+    /** Toggle between grid sections and list view */
+    fun toggleViewMode() {
+        _isGridView.value = !_isGridView.value
+        Timber.d("View mode toggled to: ${if (_isGridView.value) "Grid Sections" else "List"}")
+    }
+    
+    /** Load movie sections for grid view */
+    private fun loadMovieSections() {
+        viewModelScope.launch {
+            try {
+                val sections = mutableListOf<MovieSection>()
+                
+                // Load movies for each category
+                categories.forEach { category ->
+                    try {
+                        val movies = repo.getMoviesForSection(category, limit = 10)
+                        sections.add(MovieSection(category, movies))
+                        Timber.d("Loaded ${movies.size} movies for ${category.displayName} section")
+                    } catch (e: Exception) {
+                        Timber.e(e, "Failed to load movies for ${category.displayName}")
+                        sections.add(MovieSection(category, emptyList()))
+                    }
+                }
+                
+                _movieSections.value = sections
+                Timber.d("Loaded ${sections.size} movie sections with data")
+                
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to load movie sections")
             }
         }
     }

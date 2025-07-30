@@ -33,23 +33,20 @@ class DetailViewModel @Inject constructor(
             try {
                 _state.value = _state.value.copy(isLoading = true, error = null)
                 
-                // For now, we'll create a placeholder since we don't have a getMovieById method
-                // In a real app, you'd fetch from repository: repository.getMovieById(movieId)
+                // Load movie details from repository
+                val movie = repository.getMovieById(movieId)
                 
-                // TODO: Implement proper movie detail loading from repository
-                // This is a temporary placeholder
-                val placeholderMovie = Movie(
-                    id = movieId,
-                    title = "Movie #$movieId",
-                    posterPath = null,
-                    overview = "This is a placeholder for movie details. Implement proper movie loading from database or API.",
-                    releaseDate = "2024"
-                )
-                
-                _state.value = _state.value.copy(
-                    movie = placeholderMovie,
-                    isLoading = false
-                )
+                if (movie != null) {
+                    _state.value = _state.value.copy(
+                        movie = movie,
+                        isLoading = false
+                    )
+                } else {
+                    _state.value = _state.value.copy(
+                        isLoading = false,
+                        error = "Movie not found"
+                    )
+                }
                 
                 Timber.d("Movie details loaded successfully for ID: $movieId")
                 

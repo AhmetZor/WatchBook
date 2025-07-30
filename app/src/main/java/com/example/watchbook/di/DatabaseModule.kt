@@ -31,4 +31,7 @@ object DatabaseModule {
 
     @Provides
     fun provideRemoteKeysDao(database: AppDatabase) = database.remoteKeysDao()
+    
+    @Provides
+    fun provideWatchedMovieDao(database: AppDatabase) = database.watchedMovieDao()
 }
