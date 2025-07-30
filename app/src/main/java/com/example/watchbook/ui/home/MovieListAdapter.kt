@@ -18,6 +18,10 @@ class MovieListAdapter(
     private val onToggleWatched: (Movie) -> Unit,
     private val isWatched: (Int) -> Boolean
 ) : PagingDataAdapter<Movie, MovieListAdapter.MovieViewHolder>(DIFF_CALLBACK) {
+    
+    init {
+        timber.log.Timber.d("MovieListAdapter created")
+    }
 
     companion object {
         private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<Movie>() {
@@ -39,8 +43,11 @@ class MovieListAdapter(
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
         val movie = getItem(position)
+        timber.log.Timber.d("MovieListAdapter onBindViewHolder - position: $position, movie: ${movie?.title}")
         if (movie != null) {
             holder.bind(movie)
+        } else {
+            timber.log.Timber.w("MovieListAdapter - movie at position $position is null")
         }
     }
 
@@ -49,24 +56,37 @@ class MovieListAdapter(
         private val movieTitle = view.findViewById<TextView>(R.id.movieTitle)
         private val movieOverview = view.findViewById<TextView>(R.id.movieOverview)
         private val movieReleaseDate = view.findViewById<TextView>(R.id.movieReleaseDate)
-        private val watchedIcon = view.findViewById<ImageView>(R.id.watchedIcon)
+        private val watchedBadge = view.findViewById<androidx.cardview.widget.CardView>(R.id.watchedBadge)
 
         fun bind(movie: Movie) {
             val imageUrl = "https://image.tmdb.org/t/p/w500${movie.posterPath}"
             val movieIsWatched = isWatched(movie.id)
+
+            timber.log.Timber.d("=== LIST ADAPTER BINDING: ${movie.title} ===")
+            timber.log.Timber.d("Movie ID: ${movie.id}, Overview: ${movie.overview?.take(50)}")
+            timber.log.Timber.d("Poster URL: $imageUrl")
 
             // Set movie data
             movieTitle.text = movie.title
             movieOverview.text = movie.overview ?: "No overview available"
             movieReleaseDate.text = movie.releaseDate?.substring(0, 4) ?: "Unknown"
 
-            // Show/hide watched icon
-            watchedIcon.isVisible = movieIsWatched
+            // Show/hide watched badge
+            watchedBadge.isVisible = movieIsWatched
 
-            // Load poster image
+            // Load poster image with better placeholders
             poster.load(imageUrl) {
                 placeholder(R.drawable.ic_launcher_foreground)
                 error(R.drawable.ic_launcher_foreground)
+                crossfade(300)
+                listener(
+                    onSuccess = { _, _ -> 
+                        timber.log.Timber.d("List image loaded successfully for ${movie.title}")
+                    },
+                    onError = { _, error -> 
+                        timber.log.Timber.e("List image failed for ${movie.title}: ${error.throwable?.message}")
+                    }
+                )
             }
 
             // Click listeners

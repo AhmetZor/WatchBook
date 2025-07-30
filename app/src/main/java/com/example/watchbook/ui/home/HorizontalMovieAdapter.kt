@@ -42,7 +42,9 @@ class HorizontalMovieAdapter(
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
-        holder.bind(getItem(position))
+        val movie = getItem(position)
+        Timber.d("HorizontalMovieAdapter onBindViewHolder - position: $position, movie: ${movie.title}")
+        holder.bind(movie)
     }
 
     inner class MovieViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -57,6 +59,7 @@ class HorizontalMovieAdapter(
 
             // Set movie title
             movieTitle.text = movie.title
+            Timber.d("HorizontalMovieAdapter binding: ${movie.title}")
 
             // Show/hide stamp overlay based on watched status
             stampOverlay.isVisible = movieIsWatched
@@ -65,6 +68,14 @@ class HorizontalMovieAdapter(
             poster.load(imageUrl) {
                 placeholder(R.drawable.ic_launcher_foreground)
                 error(R.drawable.ic_launcher_foreground)
+                listener(
+                    onSuccess = { _, _ -> 
+                        Timber.d("Image loaded successfully for ${movie.title}")
+                    },
+                    onError = { _, error -> 
+                        Timber.e("Failed to load image for ${movie.title}: ${error.throwable?.message}")
+                    }
+                )
             }
 
             // Click listeners

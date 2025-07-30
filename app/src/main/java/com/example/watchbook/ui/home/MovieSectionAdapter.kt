@@ -26,6 +26,12 @@ class MovieSectionAdapter(
         sections.clear()
         sections.addAll(newSections)
         notifyDataSetChanged()
+        
+        // Debug logging
+        timber.log.Timber.d("MovieSectionAdapter: Received ${newSections.size} sections")
+        newSections.forEachIndexed { index, section ->
+            timber.log.Timber.d("Section $index: ${section.category.displayName} with ${section.movies.size} movies")
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SectionViewHolder {
@@ -52,6 +58,11 @@ class MovieSectionAdapter(
         fun bind(section: MovieSection) {
             sectionTitle.text = section.category.displayName
             movieAdapter.submitList(section.movies)
+            
+            timber.log.Timber.d("Binding section: ${section.category.displayName} with ${section.movies.size} movies")
+            if (section.movies.isEmpty()) {
+                timber.log.Timber.w("Section ${section.category.displayName} has no movies!")
+            }
         }
     }
 }

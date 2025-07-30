@@ -16,6 +16,7 @@
         android:background="?attr/colorSurface"
         android:clickable="true"
         android:focusable="true"
+        android:visibility="gone"
         app:tabMode="scrollable"
         app:tabGravity="start"
         app:tabIndicatorColor="?attr/colorPrimary"
@@ -39,23 +40,21 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
 
-        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-        app:spanCount="3"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        android:orientation="vertical"
 
-        tools:listitem="@layout/item_movie_stamp_grid" />
+        tools:listitem="@layout/item_movie_list" />
 
     <!-- Sections View RecyclerView -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/sectionsRecycler"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:paddingTop="8dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingTop="88dp"
+        android:paddingBottom="16dp"
         android:clipToPadding="false"
-        
-        app:layout_constraintTop_toBottomOf="@id/tabLayout"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:visibility="visible"
+
         
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         android:orientation="vertical"
