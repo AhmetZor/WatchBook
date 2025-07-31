@@ -2,7 +2,7 @@ package com.example.watchbook.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.watchbook.domain.model.Movie
+import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.MovieRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,10 +13,32 @@ import timber.log.Timber
 import javax.inject.Inject
 
 data class DetailUiState(
-    val movie: Movie? = null,
+    val movieDetails: MovieDetails? = null,
+    val videos: List<Video> = emptyList(),
+    val images: MovieImages? = null,
+    val credits: MovieCredits? = null,
+    val similarMovies: List<Movie> = emptyList(),
+    val reviews: List<Review> = emptyList(),
+    val selectedBottomTab: DetailBottomTab = DetailBottomTab.RELATED,
+    val isOverviewExpanded: Boolean = false,
     val isLoading: Boolean = true,
     val error: String? = null
-)
+) {
+    val mainTrailer: Video?
+        get() = videos.find { it.isTrailer() && it.isYouTube() && it.official }
+            ?: videos.find { it.isTrailer() && it.isYouTube() }
+            ?: videos.find { it.isYouTube() }
+
+    val titleLogo: Image?
+        get() = images?.getBestLogo()
+
+    val topCast: List<Cast>
+        get() = credits?.getTopCast(9) ?: emptyList()
+}
+
+enum class DetailBottomTab {
+    RELATED, CAST, REVIEWS
+}
 
 @HiltViewModel
 class DetailViewModel @Inject constructor(
@@ -28,27 +50,41 @@ class DetailViewModel @Inject constructor(
 
     fun bind(movieId: Int) {
         Timber.d("Loading movie details for ID: $movieId")
-        
+        loadMovieData(movieId)
+    }
+
+    private fun loadMovieData(movieId: Int) {
         viewModelScope.launch {
             try {
                 _state.value = _state.value.copy(isLoading = true, error = null)
                 
-                // Load movie details from repository
-                val movie = repository.getMovieById(movieId)
+                // Load all movie data in parallel
+                val movieDetails = repository.getMovieDetails(movieId)
+                val videos = repository.getMovieVideos(movieId)
+                val images = repository.getMovieImages(movieId)
+                val credits = repository.getMovieCredits(movieId)
+                val similarMovies = repository.getSimilarMovies(movieId)
+                val reviews = repository.getMovieReviews(movieId)
                 
-                if (movie != null) {
-                    _state.value = _state.value.copy(
-                        movie = movie,
+                if (movieDetails != null) {
+                    _state.value = DetailUiState(
+                        movieDetails = movieDetails,
+                        videos = videos,
+                        images = images,
+                        credits = credits,
+                        similarMovies = similarMovies.take(10), // Limit similar movies
+                        reviews = reviews.take(5), // Limit reviews
                         isLoading = false
                     )
+                    
+                    Timber.d("Movie details loaded successfully for ID: $movieId")
+                    Timber.d("Loaded ${videos.size} videos, ${credits?.cast?.size ?: 0} cast members, ${reviews.size} reviews")
                 } else {
                     _state.value = _state.value.copy(
                         isLoading = false,
                         error = "Movie not found"
                     )
                 }
-                
-                Timber.d("Movie details loaded successfully for ID: $movieId")
                 
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load movie details for ID: $movieId")
@@ -58,5 +94,30 @@ class DetailViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun toggleWatchedStatus() {
+        val currentState = _state.value
+        val movieDetails = currentState.movieDetails ?: return
+        
+        viewModelScope.launch {
+            try {
+                val newStatus = repository.toggleWatchedStatus(movieDetails.id)
+                _state.value = currentState.copy(
+                    movieDetails = movieDetails.copy(isWatched = newStatus)
+                )
+                Timber.d("Toggled watched status for ${movieDetails.title}: $newStatus")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to toggle watched status for ${movieDetails.title}")
+            }
+        }
+    }
+
+    fun selectBottomTab(tab: DetailBottomTab) {
+        _state.value = _state.value.copy(selectedBottomTab = tab)
+    }
+
+    fun toggleOverviewExpansion() {
+        _state.value = _state.value.copy(isOverviewExpanded = !_state.value.isOverviewExpanded)
     }
 }

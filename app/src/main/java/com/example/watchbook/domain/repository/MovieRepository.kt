@@ -2,8 +2,7 @@
 package com.example.watchbook.domain.repository
 
 import androidx.paging.PagingData
-import com.example.watchbook.domain.model.Movie
-import com.example.watchbook.domain.model.MovieCategory
+import com.example.watchbook.domain.model.*
 import kotlinx.coroutines.flow.Flow
 
 interface MovieRepository {
@@ -18,4 +17,12 @@ interface MovieRepository {
     fun getWatchedMovies(): Flow<List<Movie>>
     fun getWatchedMoviesCount(): Flow<Int>
     fun getWatchedMovieIds(): Flow<List<Int>> // For efficient watched status checking
+    
+    // Movie Details
+    suspend fun getMovieDetails(movieId: Int): MovieDetails?
+    suspend fun getMovieVideos(movieId: Int): List<Video>
+    suspend fun getMovieImages(movieId: Int): MovieImages?
+    suspend fun getMovieCredits(movieId: Int): MovieCredits?
+    suspend fun getSimilarMovies(movieId: Int): List<Movie>
+    suspend fun getMovieReviews(movieId: Int): List<Review>
 }
