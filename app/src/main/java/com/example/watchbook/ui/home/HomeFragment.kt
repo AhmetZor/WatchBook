@@ -15,7 +15,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.GridLayoutManager
 import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.ui.common.LoadStateAdapter
@@ -23,7 +22,6 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -137,7 +135,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun setupRecyclerViews(view: View) {
-        val recycler = view.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.recycler)
         val sectionsRecycler = view.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.sectionsRecycler)
         
         // Set up sections recycler
@@ -181,6 +178,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                         val selectedCategory = vm.categories[selectedTab.position]
                         Timber.d("Tab selected: ${selectedCategory.displayName} at position ${selectedTab.position}")
                         vm.selectCategory(selectedCategory)
+                        
+                        // Scroll to top when switching categories
+                        scrollToTop()
                     } else {
                         Timber.e("Tab position ${selectedTab.position} is out of range for categories size ${vm.categories.size}")
                     }
@@ -204,27 +204,24 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun observeData() {
-        // Observe view mode changes
+        // CRITICAL FIX: Combine both flows so data is submitted whenever EITHER view mode OR movies change
         viewLifecycleOwner.lifecycleScope.launch {
-            vm.isGridView.collectLatest { isGridView ->
+            kotlinx.coroutines.flow.combine(vm.isGridView, vm.moviesFlow) { isGridView, pagingData ->
+                Pair(isGridView, pagingData)
+            }.collectLatest { (isGridView, pagingData) ->
+                // Update view mode first
                 updateViewMode(isGridView)
-            }
-        }
-        
-        // Observe movies for list/grid view - ONLY submit to the ACTIVE adapter
-        viewLifecycleOwner.lifecycleScope.launch {
-            vm.moviesFlow.collectLatest { pagingData ->
-                val isGridMode = vm.isGridView.value
-                Timber.d("Received new paging data for list/grid. Current view mode: ${if (isGridMode) "Sections" else "List"}")
                 
-                // CRITICAL FIX: Submit data to ONLY the currently active adapter
+                // Then submit data to the now-active adapter
+                Timber.d("Combined flow: view mode = ${if (isGridView) "Sections" else "List"}, submitting paging data")
+                
                 try {
-                    if (isGridMode) {
+                    if (isGridView) {
                         // Grid/Sections mode - submit to grid adapter only
                         Timber.d("Submitting data to GRID adapter only")
                         gridAdapter.submitData(pagingData)
                     } else {
-                        // List mode - submit to list adapter only
+                        // List mode - submit to list adapter only  
                         Timber.d("Submitting data to LIST adapter only")
                         listAdapter.submitData(pagingData)
                     }
@@ -233,7 +230,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     
                     // Log adapter states after a delay to see if data loaded
                     view?.postDelayed({
-                        if (isGridMode) {
+                        if (isGridView) {
                             Timber.d("POST-SUBMIT: gridAdapter itemCount: ${gridAdapter.itemCount}")
                         } else {
                             Timber.d("POST-SUBMIT: listAdapter itemCount: ${listAdapter.itemCount}")
@@ -257,6 +254,31 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             vm.movieSections.collectLatest { sections ->
                 Timber.d("Received ${sections.size} movie sections")
                 sectionsAdapter.submitSections(sections)
+            }
+        }
+        
+        // CRITICAL FIX: Observe watched movie IDs to sync all adapters when status changes
+        viewLifecycleOwner.lifecycleScope.launch {
+            vm.watchedMovieIds.collectLatest { watchedIds ->
+                Timber.d("Watched movie IDs changed: ${watchedIds.size} movies")
+                
+                // Notify all adapters to refresh their views when watched status changes
+                try {
+                    Timber.d("Refreshing all adapters due to watched status change")
+                    
+                    // Refresh grid adapter (for cross-section sync and list-to-grid sync)
+                    gridAdapter.notifyDataSetChanged()
+                    
+                    // Refresh list adapter (for grid-to-list sync)  
+                    listAdapter.notifyDataSetChanged()
+                    
+                    // Refresh sections adapter (for cross-section sync)
+                    sectionsAdapter.notifyDataSetChanged()
+                    
+                    Timber.d("All adapters refreshed successfully")
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to refresh adapters after watched status change")
+                }
             }
         }
     }
@@ -296,44 +318,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 
                 Timber.d("List adapter configured - adapter set: ${rv.adapter != null}")
                 
-                // CRITICAL FIX: Ensure data flows to list adapter
-                Timber.d("FIXING LIST DATA FLOW...")
-                
-                // Force the ViewModel to refresh the current category's data for list mode
-                Timber.d("Triggering category refresh to force new PagingData emission...")
-                vm.selectCategory(vm.selectedCategory.value)
-                
-                // Configure and refresh the adapter
-                rv.post {
-                    Timber.d("List view post-configuration:")
-                    Timber.d("  - Recycler measurements: ${rv.width}x${rv.height}")
-                    Timber.d("  - ListAdapter itemCount: ${listAdapter.itemCount}")
-                    Timber.d("  - Current category: ${vm.selectedCategory.value.displayName}")
-                    
-                    // If no data, try to refresh and check data flow
-                    if (listAdapter.itemCount == 0) {
-                        Timber.e("CRITICAL: No items in list adapter!")
-                        Timber.e("Attempting refresh and diagnostics...")
-                        
-                        // Check if data is flowing
-                        Timber.e("Current category: ${vm.selectedCategory.value.displayName}")
-                        Timber.e("MoviesFlow active: ${vm.moviesFlow}")
-                        
-                        // Force refresh
-                        listAdapter.refresh()
-                        
-                        // Also try to manually trigger data loading
-                        rv.postDelayed({
-                            if (listAdapter.itemCount == 0) {
-                                Timber.e("STILL NO DATA after refresh! Something is fundamentally broken.")
-                                Timber.e("GridAdapter has ${gridAdapter.itemCount} items")
-                                Timber.e("ListAdapter has ${listAdapter.itemCount} items")
-                            }
-                        }, 2000)
-                    } else {
-                        Timber.d("List adapter has ${listAdapter.itemCount} items - good!")
-                    }
-                }
+                Timber.d("List adapter configured for list view")
+
             }
             
             Timber.d("Switched to list view - recycler visible: ${recycler?.isVisible}, tabLayout visible: ${tabLayout?.isVisible}")
@@ -386,6 +372,26 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         fabStampbook.setOnClickListener {
             findNavController().navigate(R.id.action_home_to_stampbook)
             Timber.d("Navigating to stampbook")
+        }
+    }
+    
+    /** Scroll both RecyclerViews to top when switching categories */
+    private fun scrollToTop() {
+        view?.let { currentView ->
+            val recycler = currentView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.recycler)
+            val sectionsRecycler = currentView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.sectionsRecycler)
+            
+            // Scroll list view to top if visible
+            if (recycler?.isVisible == true) {
+                recycler.scrollToPosition(0)
+                Timber.d("Scrolled list view to top")
+            }
+            
+            // Scroll sections view to top if visible
+            if (sectionsRecycler?.isVisible == true) {
+                sectionsRecycler.scrollToPosition(0)
+                Timber.d("Scrolled sections view to top")
+            }
         }
     }
 }

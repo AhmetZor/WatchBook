@@ -1,5 +1,8 @@
 package com.example.watchbook.ui.home
 
+import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -57,6 +60,7 @@ class MovieListAdapter(
         private val movieOverview = view.findViewById<TextView>(R.id.movieOverview)
         private val movieReleaseDate = view.findViewById<TextView>(R.id.movieReleaseDate)
         private val watchedBadge = view.findViewById<androidx.cardview.widget.CardView>(R.id.watchedBadge)
+        private val vibrator = view.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
         fun bind(movie: Movie) {
             val imageUrl = "https://image.tmdb.org/t/p/w500${movie.posterPath}"
@@ -84,7 +88,7 @@ class MovieListAdapter(
                         timber.log.Timber.d("List image loaded successfully for ${movie.title}")
                     },
                     onError = { _, error -> 
-                        timber.log.Timber.e("List image failed for ${movie.title}: ${error.throwable?.message}")
+                        timber.log.Timber.e("List image failed for ${movie.title}: ${error.throwable.message}")
                     }
                 )
             }
@@ -92,8 +96,24 @@ class MovieListAdapter(
             // Click listeners
             itemView.setOnClickListener { onClick(movie) }
             itemView.setOnLongClickListener {
+                val currentWatchedState = isWatched(movie.id)
+                timber.log.Timber.d("Long press detected for ${movie.title}, current isWatched: $currentWatchedState")
+                
+                // Immediate visual feedback - toggle watched badge instantly
+                val newWatchedState = !currentWatchedState
+                watchedBadge.isVisible = newWatchedState
+                
+                // Haptic feedback
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(100)
+                }
+                
+                // Update database in background
                 onToggleWatched(movie)
-                true
+                true // Consume the event
             }
         }
     }
