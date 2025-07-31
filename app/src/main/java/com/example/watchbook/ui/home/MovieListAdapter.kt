@@ -77,6 +77,7 @@ class MovieListAdapter(
 
             // Show/hide watched badge
             watchedBadge.isVisible = movieIsWatched
+            watchedBadge.alpha = 1.0f // Reset to full opacity for proper binding
 
             // Load poster image with better placeholders
             poster.load(imageUrl) {
@@ -96,12 +97,7 @@ class MovieListAdapter(
             // Click listeners
             itemView.setOnClickListener { onClick(movie) }
             itemView.setOnLongClickListener {
-                val currentWatchedState = isWatched(movie.id)
-                timber.log.Timber.d("Long press detected for ${movie.title}, current isWatched: $currentWatchedState")
-                
-                // Immediate visual feedback - toggle watched badge instantly
-                val newWatchedState = !currentWatchedState
-                watchedBadge.isVisible = newWatchedState
+                timber.log.Timber.d("Long press detected for ${movie.title}")
                 
                 // Haptic feedback
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -111,7 +107,10 @@ class MovieListAdapter(
                     vibrator.vibrate(100)
                 }
                 
-                // Update database in background
+                // Add visual loading feedback
+                watchedBadge.alpha = 0.5f // Semi-transparent to show "processing"
+                
+                // Trigger the database update - visual state will update via observer
                 onToggleWatched(movie)
                 true // Consume the event
             }

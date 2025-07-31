@@ -217,9 +217,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 
                 try {
                     if (isGridView) {
-                        // Grid/Sections mode - submit to grid adapter only
-                        Timber.d("Submitting data to GRID adapter only")
-                        gridAdapter.submitData(pagingData)
+                        // Grid/Sections mode - sections get data from movieSections flow, not paging data
+                        Timber.d("Grid mode - sections use movieSections flow, not paging data")
                     } else {
                         // List mode - submit to list adapter only  
                         Timber.d("Submitting data to LIST adapter only")
@@ -231,7 +230,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     // Log adapter states after a delay to see if data loaded
                     view?.postDelayed({
                         if (isGridView) {
-                            Timber.d("POST-SUBMIT: gridAdapter itemCount: ${gridAdapter.itemCount}")
+                            Timber.d("POST-SUBMIT: sectionsAdapter itemCount: ${sectionsAdapter.itemCount}")
                         } else {
                             Timber.d("POST-SUBMIT: listAdapter itemCount: ${listAdapter.itemCount}")
                             if (listAdapter.itemCount == 0) {
@@ -266,14 +265,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 try {
                     Timber.d("Refreshing all adapters due to watched status change")
                     
-                    // Refresh grid adapter (for cross-section sync and list-to-grid sync)
-                    gridAdapter.notifyDataSetChanged()
-                    
                     // Refresh list adapter (for grid-to-list sync)  
                     listAdapter.notifyDataSetChanged()
                     
-                    // Refresh sections adapter (for cross-section sync)
-                    sectionsAdapter.notifyDataSetChanged()
+                    // Refresh all horizontal adapters in sections (CRITICAL FIX for grid view stamps)
+                    sectionsAdapter.refreshAllHorizontalAdapters()
                     
                     Timber.d("All adapters refreshed successfully")
                 } catch (e: Exception) {

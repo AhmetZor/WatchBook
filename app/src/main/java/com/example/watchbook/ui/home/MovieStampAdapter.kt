@@ -55,6 +55,7 @@ class MovieStampAdapter(
             
             // Show/hide stamp overlay based on watched status
             stampOverlay.isVisible = movieIsWatched
+            stampOverlay.alpha = 1.0f // Reset to full opacity for proper binding
             
             // Coil load with error handling
             poster.load(imageUrl) {
@@ -65,7 +66,7 @@ class MovieStampAdapter(
                         Timber.d("Image loaded successfully for ${item.title}")
                     },
                     onError = { _, error -> 
-                        Timber.e("Failed to load image for ${item.title}: ${error.throwable?.message}")
+                        Timber.e("Failed to load image for ${item.title}: ${error.throwable.message}")
                     }
                 )
             }
@@ -75,12 +76,7 @@ class MovieStampAdapter(
             
             // Long press for stamp toggle with haptic feedback
             itemView.setOnLongClickListener {
-                val currentWatchedState = isWatched(item.id)
-                Timber.d("Long press detected for ${item.title}, current isWatched: $currentWatchedState")
-                
-                // Immediate visual feedback - toggle stamp overlay instantly
-                val newWatchedState = !currentWatchedState
-                stampOverlay.isVisible = newWatchedState
+                Timber.d("Long press detected for ${item.title}")
                 
                 // Haptic feedback
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -90,7 +86,10 @@ class MovieStampAdapter(
                     vibrator.vibrate(100)
                 }
                 
-                // Update database in background
+                // Add visual loading feedback
+                stampOverlay.alpha = 0.5f // Semi-transparent to show "processing"
+                
+                // Trigger the database update - visual state will update via observer
                 onToggleWatched(item)
                 true // Consume the event
             }

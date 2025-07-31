@@ -21,10 +21,23 @@ class MovieSectionAdapter(
 ) : RecyclerView.Adapter<MovieSectionAdapter.SectionViewHolder>() {
 
     private val sections = mutableListOf<MovieSection>()
+    private val horizontalAdapters = mutableListOf<HorizontalMovieAdapter>()
+
+    /** Refresh all horizontal adapters when watched status changes */
+    fun refreshAllHorizontalAdapters() {
+        timber.log.Timber.d("Refreshing ${horizontalAdapters.size} horizontal adapters for watched status change")
+        horizontalAdapters.forEach { adapter ->
+            adapter.notifyDataSetChanged()
+        }
+    }
 
     fun submitSections(newSections: List<MovieSection>) {
         sections.clear()
         sections.addAll(newSections)
+        
+        // Clear adapter tracking when sections change
+        horizontalAdapters.clear()
+        
         notifyDataSetChanged()
         
         // Debug logging
@@ -53,6 +66,8 @@ class MovieSectionAdapter(
 
         init {
             moviesRecycler.adapter = movieAdapter
+            // Register this adapter for watched status updates
+            horizontalAdapters.add(movieAdapter)
         }
 
         fun bind(section: MovieSection) {

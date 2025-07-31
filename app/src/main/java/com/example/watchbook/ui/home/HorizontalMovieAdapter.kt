@@ -51,6 +51,7 @@ class HorizontalMovieAdapter(
         private val poster = view.findViewById<ImageView>(R.id.poster)
         private val stampOverlay = view.findViewById<ImageView>(R.id.stampOverlay)
         private val movieTitle = view.findViewById<TextView>(R.id.movieTitle)
+        @Suppress("DEPRECATION")
         private val vibrator = view.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
         fun bind(movie: Movie) {
@@ -63,6 +64,7 @@ class HorizontalMovieAdapter(
 
             // Show/hide stamp overlay based on watched status
             stampOverlay.isVisible = movieIsWatched
+            stampOverlay.alpha = 1.0f // Reset to full opacity for proper binding
 
             // Load poster image
             poster.load(imageUrl) {
@@ -73,7 +75,7 @@ class HorizontalMovieAdapter(
                         Timber.d("Image loaded successfully for ${movie.title}")
                     },
                     onError = { _, error -> 
-                        Timber.e("Failed to load image for ${movie.title}: ${error.throwable?.message}")
+                        Timber.e("Failed to load image for ${movie.title}: ${error.throwable.message}")
                     }
                 )
             }
@@ -82,12 +84,6 @@ class HorizontalMovieAdapter(
             itemView.setOnClickListener { onClick(movie) }
             
             itemView.setOnLongClickListener {
-                val currentWatchedState = isWatched(movie.id)
-                
-                // Immediate visual feedback
-                val newWatchedState = !currentWatchedState
-                stampOverlay.isVisible = newWatchedState
-
                 // Haptic feedback
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                     vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -96,7 +92,10 @@ class HorizontalMovieAdapter(
                     vibrator.vibrate(100)
                 }
 
-                // Trigger the callback
+                // Add visual loading feedback
+                stampOverlay.alpha = 0.5f // Semi-transparent to show "processing"
+                
+                // Trigger the database update - visual state will update via observer
                 onToggleWatched(movie)
                 true
             }
