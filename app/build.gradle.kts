@@ -94,5 +94,5 @@ dependencies {
     implementation(libs.androidx.paging.runtime)
     
     // YouTube Player
-    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:12.1.0")
+    implementation(libs.core)
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default values for range sliders -->
+    <array name="default_year_range">
+        <item>2000.0</item>
+        <item>2024.0</item>
+    </array>
+    
+    <array name="default_length_range">
+        <item>90.0</item>
+        <item>180.0</item>
+    </array>
+</resources>
