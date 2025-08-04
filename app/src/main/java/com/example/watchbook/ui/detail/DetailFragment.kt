@@ -1,7 +1,5 @@
 package com.example.watchbook.ui.detail
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
@@ -19,14 +17,12 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.example.watchbook.R
-import com.example.watchbook.domain.model.Movie
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.tabs.TabLayout
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.YouTubePlayerCallback
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
@@ -136,9 +132,14 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
             viewModel.toggleOverviewExpansion()
         }
 
-        // Year button (navigate to search)
+        // Year button (navigate to search with year filter)
         yearButton.setOnClickListener {
-            navigateToSearch()
+            val year = yearButton.text.toString().toIntOrNull()
+            if (year != null) {
+                navigateToSearchWithYear(year)
+            } else {
+                navigateToSearch()
+            }
         }
 
         // Bottom tabs
@@ -302,7 +303,7 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
                 chipStrokeWidth = 2f
                 chipStrokeColor = resources.getColorStateList(android.R.color.white, null)
                 setOnClickListener {
-                    navigateToSearchWithGenre(genre.name)
+                    navigateToSearchWithGenre(genre.id, genre.name)
                 }
             }
             genreChips.addView(chip)
@@ -343,9 +344,30 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         findNavController().navigate(R.id.action_detail_to_search)
     }
 
-    private fun navigateToSearchWithGenre(genre: String) {
-        // TODO: Navigate to search with genre filter when search is implemented
-        Timber.d("Navigate to search with genre: $genre (not implemented yet)")
+    private fun navigateToSearchWithGenre(genreId: Int, genreName: String) {
+        try {
+            val action = DetailFragmentDirections.actionDetailToSearch(
+                preSelectedGenre = genreName,
+                preSelectedYear = -1  // -1 means no year pre-selected
+            )
+            findNavController().navigate(action)
+            Timber.d("Navigating to search with genre: $genreName (ID: $genreId)")
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to navigate to search with genre")
+        }
+    }
+    
+    private fun navigateToSearchWithYear(year: Int) {
+        try {
+            val action = DetailFragmentDirections.actionDetailToSearch(
+                preSelectedGenre = null,
+                preSelectedYear = year
+            )
+            findNavController().navigate(action)
+            Timber.d("Navigating to search with year: $year")
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to navigate to search with year")
+        }
     }
 
     override fun onDestroy() {

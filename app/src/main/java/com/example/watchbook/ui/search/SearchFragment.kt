@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import androidx.navigation.fragment.navArgs
 import androidx.paging.LoadState
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -31,6 +32,7 @@ import timber.log.Timber
 @AndroidEntryPoint
 class SearchFragment : Fragment(R.layout.fragment_search) {
 
+    private val args: SearchFragmentArgs by navArgs()
     private val viewModel: SearchViewModel by viewModels()
     private lateinit var searchAdapter: SearchMoviesAdapter
 
@@ -72,6 +74,66 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         setupFilterPanel()
         setupSortButton()
         observeViewModel()
+        
+        // Handle incoming navigation arguments
+        handleNavigationArguments()
+    }
+    
+    private fun handleNavigationArguments() {
+        var hasPreSelectedFilters = false
+        
+        // Handle pre-selected genre
+        args.preSelectedGenre?.let { genreName ->
+            Timber.d("Pre-selecting genre: $genreName")
+            applyGenreFilter(genreName)
+            hasPreSelectedFilters = true
+        }
+        
+        // Handle pre-selected year (-1 means no year was pre-selected)
+        if (args.preSelectedYear != -1) {
+            val year = args.preSelectedYear
+            Timber.d("Pre-selecting year: $year")
+            applyYearFilter(year)
+            hasPreSelectedFilters = true
+        }
+        
+        // If we have any pre-selected filters, expand the filter panel and automatically apply the search
+        if (hasPreSelectedFilters) {
+            viewModel.toggleFilters()
+            
+            // Automatically apply the search after a short delay to ensure filters are set
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(100) // Small delay to ensure filters are properly set
+                viewModel.applySearch()
+                Timber.d("Auto-applying search with pre-selected filters")
+            }
+        }
+    }
+    
+    private fun applyGenreFilter(genreName: String) {
+        // We need to find the genre ID by name and add it to filters
+        lifecycleScope.launch {
+            try {
+                val availableGenres = viewModel.getAvailableGenres()
+                val matchingGenre = availableGenres.find { it.name.equals(genreName, ignoreCase = true) }
+                
+                if (matchingGenre != null) {
+                    viewModel.addGenreFilter(matchingGenre.id)
+                    Timber.d("Applied genre filter: ${matchingGenre.name} (ID: ${matchingGenre.id})")
+                } else {
+                    Timber.w("Could not find genre with name: $genreName")
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to apply genre filter: $genreName")
+            }
+        }
+    }
+    
+    private fun applyYearFilter(year: Int) {
+        // Set the year range to the specific year
+        val range = year..year
+        viewModel.updateYearRange(range)
+        Timber.d("Applied year filter: $year")
     }
 
     private fun initializeViews(view: View) {
