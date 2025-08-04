@@ -4,14 +4,20 @@ package com.example.watchbook.domain.model
  * Search and filtering models for movie search functionality
  */
 
+enum class WatchedFilter {
+    ALL_MOVIES,     // Show both watched and unwatched movies
+    ONLY_WATCHED,   // Show only watched movies  
+    ONLY_UNWATCHED  // Show only unwatched movies
+}
+
 data class SearchFilters(
     val yearRange: IntRange? = null,
     val lengthRange: IntRange? = null, // Runtime in minutes
     val streamingProviders: List<StreamingProvider> = emptyList(),
     val genres: List<Int> = emptyList(), // Genre IDs for TMDB API
-    val country: String? = null,
+    val countries: List<Country> = emptyList(), // Multiple countries support
     val includeAdult: Boolean = false,
-    val includeWatched: Boolean = true,
+    val watchedFilter: WatchedFilter = WatchedFilter.ALL_MOVIES,
     val minRating: Float? = null,
     val maxRating: Float? = null
 ) {
@@ -20,20 +26,21 @@ data class SearchFilters(
                 lengthRange == null &&
                 streamingProviders.isEmpty() &&
                 genres.isEmpty() &&
-                country == null &&
+                countries.isEmpty() &&
                 minRating == null &&
                 maxRating == null &&
-                includeAdult == false // Default is false, so not filtering
+                includeAdult == false && // Adult content is always filtered out
+                watchedFilter == WatchedFilter.ALL_MOVIES // Default is ALL_MOVIES, so not filtering
     }
     
     fun hasClientSideFilters(): Boolean {
-        return lengthRange != null || !includeWatched
+        return lengthRange != null || watchedFilter != WatchedFilter.ALL_MOVIES
     }
     
     fun getTmdbSupportedFilters(): SearchFilters {
         return copy(
             lengthRange = null, // Not supported by TMDB, handle client-side
-            includeWatched = true // App-specific, handle client-side
+            watchedFilter = WatchedFilter.ALL_MOVIES // App-specific, handle client-side
         )
     }
 }
@@ -48,7 +55,7 @@ data class SearchSorting(
             SortCriteria.POPULARITY -> "popularity"
             SortCriteria.REVENUE -> "revenue" 
             SortCriteria.VOTE_AVERAGE -> "vote_average"
-            SortCriteria.LENGTH -> "popularity" // Fallback - we'll sort client-side
+            SortCriteria.LENGTH -> "popularity" // TMDB doesn't support runtime sorting directly
         }
         val direction = when (order) {
             SortOrder.ASCENDING -> "asc"

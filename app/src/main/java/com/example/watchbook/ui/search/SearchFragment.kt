@@ -55,9 +55,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private lateinit var streamingProvidersChipGroup: ChipGroup
     private lateinit var addGenreButton: MaterialButton
     private lateinit var addStreamingProviderButton: MaterialButton
-    private lateinit var countryDropdown: AutoCompleteTextView
-    private lateinit var includeAdultDropdown: AutoCompleteTextView
-    private lateinit var includeWatchedDropdown: AutoCompleteTextView
+    private lateinit var countriesChipGroup: ChipGroup
+    private lateinit var addCountryButton: MaterialButton
+
+    private lateinit var watchedFilterDropdown: AutoCompleteTextView
     private lateinit var applyFiltersButton: MaterialButton
     private lateinit var resetFiltersButton: MaterialButton
 
@@ -95,9 +96,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         streamingProvidersChipGroup = view.findViewById(R.id.streamingProvidersChipGroup)
         addGenreButton = view.findViewById(R.id.addGenreButton)
         addStreamingProviderButton = view.findViewById(R.id.addStreamingProviderButton)
-        countryDropdown = view.findViewById(R.id.countryDropdown)
-        includeAdultDropdown = view.findViewById(R.id.includeAdultDropdown)
-        includeWatchedDropdown = view.findViewById(R.id.includeWatchedDropdown)
+        countriesChipGroup = view.findViewById(R.id.countriesChipGroup)
+        addCountryButton = view.findViewById(R.id.addCountryButton)
+
+        watchedFilterDropdown = view.findViewById(R.id.watchedFilterDropdown)
         applyFiltersButton = view.findViewById(R.id.applyFiltersButton)
         resetFiltersButton = view.findViewById(R.id.resetFiltersButton)
     }
@@ -163,6 +165,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         // Handle search button click on keyboard
         searchInput.setOnEditorActionListener { _, _, _ ->
             viewModel.applySearch()
+            // Scroll to top when search is applied
+            searchResultsRecycler.scrollToPosition(0)
             true
         }
     }
@@ -179,9 +183,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         // Length range inputs
         setupLengthRangeInputs()
         
-        // Genre and streaming selection
+        // Genre, streaming, and country selection
         setupGenreSelection()
         setupStreamingProviderSelection()
+        setupCountrySelection()
         
         // Dropdown setups
         setupDropdowns()
@@ -192,36 +197,68 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
         
         resetFiltersButton.setOnClickListener {
-            viewModel.clearFilters()
+            resetAllFilters()
         }
     }
 
     private fun setupYearRangeInputs() {
         minYearInput.addTextChangedListener { text ->
-            val minYear = text?.toString()?.toIntOrNull() ?: 2000
-            val maxYear = maxYearInput.text?.toString()?.toIntOrNull() ?: 2024
-            viewModel.updateYearRange(minYear..maxYear)
+            updateYearRange()
         }
         
         maxYearInput.addTextChangedListener { text ->
-            val minYear = minYearInput.text?.toString()?.toIntOrNull() ?: 2000
-            val maxYear = text?.toString()?.toIntOrNull() ?: 2024
-            viewModel.updateYearRange(minYear..maxYear)
+            updateYearRange()
         }
+    }
+    
+    private fun updateYearRange() {
+        val minText = minYearInput.text?.toString()?.trim()
+        val maxText = maxYearInput.text?.toString()?.trim()
+        
+        val minYear = minText?.toIntOrNull()
+        val maxYear = maxText?.toIntOrNull()
+        
+        val range = if (minYear != null && maxYear != null) {
+            minYear..maxYear
+        } else if (minYear != null) {
+            minYear..2030
+        } else if (maxYear != null) {
+            1900..maxYear
+        } else {
+            null // No range if both are empty
+        }
+        
+        viewModel.updateYearRange(range)
     }
 
     private fun setupLengthRangeInputs() {
         minLengthInput.addTextChangedListener { text ->
-            val minLength = text?.toString()?.toIntOrNull() ?: 90
-            val maxLength = maxLengthInput.text?.toString()?.toIntOrNull() ?: 180
-            viewModel.updateLengthRange(minLength..maxLength)
+            updateLengthRange()
         }
         
         maxLengthInput.addTextChangedListener { text ->
-            val minLength = minLengthInput.text?.toString()?.toIntOrNull() ?: 90
-            val maxLength = text?.toString()?.toIntOrNull() ?: 180
-            viewModel.updateLengthRange(minLength..maxLength)
+            updateLengthRange()
         }
+    }
+    
+    private fun updateLengthRange() {
+        val minText = minLengthInput.text?.toString()?.trim()
+        val maxText = maxLengthInput.text?.toString()?.trim()
+        
+        val minLength = minText?.toIntOrNull()
+        val maxLength = maxText?.toIntOrNull()
+        
+        val range = if (minLength != null && maxLength != null) {
+            minLength..maxLength
+        } else if (minLength != null) {
+            minLength..300
+        } else if (maxLength != null) {
+            30..maxLength
+        } else {
+            null // No range if both are empty
+        }
+        
+        viewModel.updateLengthRange(range)
     }
 
     private fun setupGenreSelection() {
@@ -235,32 +272,26 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             showStreamingProviderSelectionDialog()
         }
     }
+    
+    private fun setupCountrySelection() {
+        addCountryButton.setOnClickListener {
+            showCountrySelectionDialog()
+        }
+    }
 
     private fun setupDropdowns() {
-        // Country dropdown
-        val countries = Country.getPopularCountries()
-        val countryNames = countries.map { it.name }.toTypedArray()
-        val countryAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, countryNames)
-        countryDropdown.setAdapter(countryAdapter)
-        countryDropdown.setOnItemClickListener { _, _, position, _ ->
-            val selectedCountry = countries[position]
-            viewModel.updateCountry(selectedCountry.code)
-        }
-
-        // Include Adult dropdown
-        val adultOptions = arrayOf("Yes", "No")
-        val adultAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, adultOptions)
-        includeAdultDropdown.setAdapter(adultAdapter)
-        includeAdultDropdown.setOnItemClickListener { _, _, position, _ ->
-            viewModel.updateIncludeAdult(position == 0)
-        }
-
-        // Include Watched dropdown
-        val watchedOptions = arrayOf("Yes", "No")
+        // Watched Filter dropdown
+        val watchedOptions = arrayOf("All Movies", "Only Watched", "Only Unwatched")
         val watchedAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, watchedOptions)
-        includeWatchedDropdown.setAdapter(watchedAdapter)
-        includeWatchedDropdown.setOnItemClickListener { _, _, position, _ ->
-            viewModel.updateIncludeWatched(position == 0)
+        watchedFilterDropdown.setAdapter(watchedAdapter)
+        watchedFilterDropdown.setOnItemClickListener { _, _, position, _ ->
+            val watchedFilter = when (position) {
+                0 -> WatchedFilter.ALL_MOVIES
+                1 -> WatchedFilter.ONLY_WATCHED
+                2 -> WatchedFilter.ONLY_UNWATCHED
+                else -> WatchedFilter.ALL_MOVIES
+            }
+            viewModel.updateWatchedFilter(watchedFilter)
         }
     }
 
@@ -275,6 +306,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.searchResults.collectLatest { pagingData ->
                 searchAdapter.submitData(pagingData)
+                // Scroll to top when new search results arrive
+                searchResultsRecycler.scrollToPosition(0)
             }
         }
 
@@ -344,17 +377,50 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             streamingProvidersChipGroup.addView(chip)
         }
     }
+    
+    private fun updateCountryChips(countries: List<Country>) {
+        countriesChipGroup.removeAllViews()
+        countries.forEach { country ->
+            val chip = Chip(requireContext())
+            chip.text = country.name
+            chip.isCheckable = true
+            chip.isCloseIconVisible = true
+            chip.setOnCloseIconClickListener {
+                viewModel.removeCountryFilter(country.code)
+            }
+            countriesChipGroup.addView(chip)
+        }
+    }
 
     private fun updateFilterUI(filters: SearchFilters) {
-        // Update UI components to reflect current filter state
-        filters.yearRange?.let { range ->
-            minYearInput.setText(range.first.toString())
-            maxYearInput.setText(range.last.toString())
+        // Update UI components to reflect current filter state only when needed
+        // Avoid updating text inputs that might be actively being edited by the user
+        if (!minYearInput.isFocused) {
+            val minYearText = filters.yearRange?.first?.toString() ?: ""
+            if (minYearInput.text.toString() != minYearText) {
+                minYearInput.setText(minYearText)
+            }
+        }
+        
+        if (!maxYearInput.isFocused) {
+            val maxYearText = filters.yearRange?.last?.toString() ?: ""
+            if (maxYearInput.text.toString() != maxYearText) {
+                maxYearInput.setText(maxYearText)
+            }
         }
 
-        filters.lengthRange?.let { range ->
-            minLengthInput.setText(range.first.toString())
-            maxLengthInput.setText(range.last.toString())
+        if (!minLengthInput.isFocused) {
+            val minLengthText = filters.lengthRange?.first?.toString() ?: ""
+            if (minLengthInput.text.toString() != minLengthText) {
+                minLengthInput.setText(minLengthText)
+            }
+        }
+        
+        if (!maxLengthInput.isFocused) {
+            val maxLengthText = filters.lengthRange?.last?.toString() ?: ""
+            if (maxLengthInput.text.toString() != maxLengthText) {
+                maxLengthInput.setText(maxLengthText)
+            }
         }
 
         // Update streaming providers chips
@@ -362,15 +428,17 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         
         // Update genre chips  
         updateGenreChips(filters.genres)
+        
+        // Update country chips
+        updateCountryChips(filters.countries)
 
         // Update dropdowns
-        filters.country?.let { countryCode ->
-            val country = Country.getPopularCountries().find { it.code == countryCode }
-            countryDropdown.setText(country?.name ?: countryCode, false)
+        val watchedText = when (filters.watchedFilter) {
+            WatchedFilter.ALL_MOVIES -> "All Movies"
+            WatchedFilter.ONLY_WATCHED -> "Only Watched"
+            WatchedFilter.ONLY_UNWATCHED -> "Only Unwatched"
         }
-
-        includeAdultDropdown.setText(if (filters.includeAdult) "Yes" else "No", false)
-        includeWatchedDropdown.setText(if (filters.includeWatched) "Yes" else "No", false)
+        watchedFilterDropdown.setText(watchedText, false)
     }
 
     private fun showGenreSelectionDialog() {
@@ -424,22 +492,123 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 .show()
         }
     }
+    
+    private fun showCountrySelectionDialog() {
+        val availableCountries = Country.getPopularCountries()
+        val currentCountries = viewModel.filters.value.countries
+        
+        val countryNames = availableCountries.map { it.name }.toTypedArray()
+        val checkedItems = availableCountries.map { country -> 
+            currentCountries.any { it.code == country.code } 
+        }.toBooleanArray()
+        
+        AlertDialog.Builder(requireContext())
+            .setTitle("Select Countries")
+            .setMultiChoiceItems(countryNames, checkedItems) { _: DialogInterface, which: Int, isChecked: Boolean ->
+                val country = availableCountries[which]
+                if (isChecked) {
+                    viewModel.addCountryFilter(country)
+                } else {
+                    viewModel.removeCountryFilter(country.code)
+                }
+            }
+            .setPositiveButton("OK") { dialog: DialogInterface, _: Int ->
+                dialog.dismiss()
+            }
+            .show()
+    }
 
     private fun showSortDialog() {
-        // This would show a dialog with sorting options
-        val sortOptions = SortCriteria.values().map { it.displayName }.toTypedArray()
-        val orderOptions = SortOrder.values().map { it.displayName }.toTypedArray()
-        
-        // For now, just cycle through sort options
+        val dialogView = layoutInflater.inflate(R.layout.dialog_sort, null)
         val currentSorting = viewModel.sorting.value
-        val nextCriteria = when (currentSorting.criteria) {
-            SortCriteria.POPULARITY -> SortCriteria.RELEASE_DATE
-            SortCriteria.RELEASE_DATE -> SortCriteria.VOTE_AVERAGE
-            SortCriteria.VOTE_AVERAGE -> SortCriteria.REVENUE
-            SortCriteria.REVENUE -> SortCriteria.LENGTH
-            SortCriteria.LENGTH -> SortCriteria.POPULARITY
+        
+        // Find all buttons
+        val descendingButton = dialogView.findViewById<MaterialButton>(R.id.descendingButton)
+        val ascendingButton = dialogView.findViewById<MaterialButton>(R.id.ascendingButton)
+        val releaseDateButton = dialogView.findViewById<MaterialButton>(R.id.releaseDateButton)
+        val lengthButton = dialogView.findViewById<MaterialButton>(R.id.lengthButton)
+        val popularityButton = dialogView.findViewById<MaterialButton>(R.id.popularityButton)
+        val revenueButton = dialogView.findViewById<MaterialButton>(R.id.revenueButton)
+        
+        // Set initial states based on current sorting
+        descendingButton.isChecked = currentSorting.order == SortOrder.DESCENDING
+        ascendingButton.isChecked = currentSorting.order == SortOrder.ASCENDING
+        
+        releaseDateButton.isChecked = currentSorting.criteria == SortCriteria.RELEASE_DATE
+        lengthButton.isChecked = currentSorting.criteria == SortCriteria.LENGTH
+        popularityButton.isChecked = currentSorting.criteria == SortCriteria.POPULARITY
+        revenueButton.isChecked = currentSorting.criteria == SortCriteria.REVENUE
+        
+        // Order toggle logic (only one can be selected)
+        descendingButton.setOnClickListener {
+            descendingButton.isChecked = true
+            ascendingButton.isChecked = false
         }
         
-        viewModel.updateSorting(SearchSorting(nextCriteria, currentSorting.order))
+        ascendingButton.setOnClickListener {
+            ascendingButton.isChecked = true 
+            descendingButton.isChecked = false
+        }
+        
+        // Criteria selection logic (only one can be selected)
+        val criteriaButtons = listOf(releaseDateButton, lengthButton, popularityButton, revenueButton)
+        
+        releaseDateButton.setOnClickListener {
+            updateCriteriaSelection(criteriaButtons, releaseDateButton)
+        }
+        
+        lengthButton.setOnClickListener {
+            updateCriteriaSelection(criteriaButtons, lengthButton)
+        }
+        
+        popularityButton.setOnClickListener {
+            updateCriteriaSelection(criteriaButtons, popularityButton)
+        }
+        
+        revenueButton.setOnClickListener {
+            updateCriteriaSelection(criteriaButtons, revenueButton)
+        }
+        
+        // Create and show dialog
+        AlertDialog.Builder(requireContext())
+            .setView(dialogView)
+            .setPositiveButton("Apply") { _, _ ->
+                // Determine selected order
+                val selectedOrder = if (descendingButton.isChecked) SortOrder.DESCENDING else SortOrder.ASCENDING
+                
+                // Determine selected criteria
+                val selectedCriteria = when {
+                    releaseDateButton.isChecked -> SortCriteria.RELEASE_DATE
+                    lengthButton.isChecked -> SortCriteria.LENGTH
+                    popularityButton.isChecked -> SortCriteria.POPULARITY
+                    revenueButton.isChecked -> SortCriteria.REVENUE
+                    else -> SortCriteria.POPULARITY // Default fallback
+                }
+                
+                // Update the sorting
+                viewModel.updateSorting(SearchSorting(selectedCriteria, selectedOrder))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+    
+    private fun updateCriteriaSelection(buttons: List<MaterialButton>, selectedButton: MaterialButton) {
+        buttons.forEach { button ->
+            button.isChecked = button == selectedButton
+        }
+    }
+    
+    private fun resetAllFilters() {
+        // Clear input fields
+        minYearInput.setText("")
+        maxYearInput.setText("")
+        minLengthInput.setText("")
+        maxLengthInput.setText("")
+        
+        // Reset dropdowns
+        watchedFilterDropdown.setText("All Movies", false)
+        
+        // Clear the view model filters
+        viewModel.clearFilters()
     }
 }

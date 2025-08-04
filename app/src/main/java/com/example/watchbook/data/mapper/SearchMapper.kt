@@ -69,24 +69,15 @@ fun PagedResponseDto<DiscoverMovieDto>.discoverToDomain(watchedMovieIds: Set<Int
 
 /**
  * Helper functions for search filtering and sorting
+ * Note: Runtime filtering is now implemented in the repository and paging source layers
+ * where movie details can be fetched as needed.
  */
-fun List<Movie>.filterByRuntime(lengthRange: IntRange, getMovieDetails: suspend (Int) -> MovieDetails?): suspend List<Movie>.() -> List<Movie> = {
-    // This would need to be implemented with additional API calls for runtime data
-    // For now, return the original list
-    this
-}
 
-fun List<Movie>.sortByLength(order: SortOrder, getMovieDetails: suspend (Int) -> MovieDetails?): suspend List<Movie>.() -> List<Movie> = {
-    // This would need to be implemented with additional API calls for runtime data
-    // For now, return the original list
-    this
-}
-
-fun List<Movie>.filterWatched(includeWatched: Boolean, watchedMovieIds: Set<Int>): List<Movie> {
-    return if (includeWatched) {
-        this
-    } else {
-        this.filter { !watchedMovieIds.contains(it.id) }
+fun List<Movie>.filterWatched(watchedFilter: WatchedFilter, watchedMovieIds: Set<Int>): List<Movie> {
+    return when (watchedFilter) {
+        WatchedFilter.ALL_MOVIES -> this
+        WatchedFilter.ONLY_WATCHED -> this.filter { watchedMovieIds.contains(it.id) }
+        WatchedFilter.ONLY_UNWATCHED -> this.filter { !watchedMovieIds.contains(it.id) }
     }
 }
 
@@ -110,5 +101,11 @@ fun SearchFilters.toTmdbReleaseDateLte(): String? {
 fun SearchFilters.toTmdbWatchProvidersString(): String? {
     return if (streamingProviders.isNotEmpty()) {
         streamingProviders.joinToString("|") { it.id.toString() }
+    } else null
+}
+
+fun SearchFilters.toTmdbCountriesString(): String? {
+    return if (countries.isNotEmpty()) {
+        countries.joinToString("|") { it.code }
     } else null
 }

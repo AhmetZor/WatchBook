@@ -153,7 +153,7 @@ class SearchViewModel @Inject constructor(
         updateFilters(_filters.value.copy(streamingProviders = currentProviders))
     }
 
-    fun updateYearRange(range: IntRange?) {
+    fun  updateYearRange(range: IntRange?) {
         updateFilters(_filters.value.copy(yearRange = range))
     }
 
@@ -161,16 +161,25 @@ class SearchViewModel @Inject constructor(
         updateFilters(_filters.value.copy(lengthRange = range))
     }
 
-    fun updateCountry(country: String?) {
-        updateFilters(_filters.value.copy(country = country))
+    fun addCountryFilter(country: Country) {
+        val currentCountries = _filters.value.countries.toMutableList()
+        if (!currentCountries.any { it.code == country.code }) {
+            currentCountries.add(country)
+            updateFilters(_filters.value.copy(countries = currentCountries))
+        }
     }
 
-    fun updateIncludeAdult(include: Boolean) {
-        updateFilters(_filters.value.copy(includeAdult = include))
+    fun removeCountryFilter(countryCode: String) {
+        val currentCountries = _filters.value.countries.toMutableList()
+        if (currentCountries.removeAll { it.code == countryCode }) {
+            updateFilters(_filters.value.copy(countries = currentCountries))
+        }
     }
 
-    fun updateIncludeWatched(include: Boolean) {
-        updateFilters(_filters.value.copy(includeWatched = include))
+
+
+    fun updateWatchedFilter(watchedFilter: WatchedFilter) {
+        updateFilters(_filters.value.copy(watchedFilter = watchedFilter))
     }
 
     /** Clear error message */
