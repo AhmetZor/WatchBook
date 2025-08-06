@@ -7,8 +7,8 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
@@ -44,6 +44,13 @@ class HomeFragment : Fragment() {
     private lateinit var listAdapter: MovieListAdapter
     private lateinit var sectionsAdapter: MovieSectionAdapter
     private lateinit var featuredAdapter: FeaturedMovieAdapter
+    private lateinit var categoryPagerAdapter: CategoryPagerAdapter
+    
+    // FAB menu state
+    private var isFabMenuOpen = false
+    
+    // Scroll state preservation
+    private var savedScrollStates: Map<Int, Int> = emptyMap()
     
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -61,6 +68,7 @@ class HomeFragment : Fragment() {
         setupAdapters()
         setupFeaturedCarousel()
         setupRecyclerViews()
+        setupCategoryPager()
         setupTabs()
         setupClickListeners()
         setupScrollListener()
@@ -69,8 +77,33 @@ class HomeFragment : Fragment() {
         Timber.d("Initial view mode will be set by observer: ${if (vm.isGridView.value) "Sections" else "List"}")
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Save scroll states when fragment is paused (e.g., navigating to detail)
+        if (::categoryPagerAdapter.isInitialized) {
+            savedScrollStates = categoryPagerAdapter.saveScrollStates()
+            Timber.d("Saved scroll states for ${savedScrollStates.size} categories")
+        }
+    }
+    
+    override fun onResume() {
+        super.onResume()
+        // Restore scroll states when fragment is resumed (e.g., coming back from detail)
+        if (::categoryPagerAdapter.isInitialized && savedScrollStates.isNotEmpty()) {
+            view?.post {
+                categoryPagerAdapter.restoreScrollStates(savedScrollStates)
+                Timber.d("Restored scroll states for ${savedScrollStates.size} categories")
+            }
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        // Save scroll states before view destruction
+        if (::categoryPagerAdapter.isInitialized) {
+            savedScrollStates = categoryPagerAdapter.saveScrollStates()
+        }
+        
         sectionsBinding.featuredCarousel.adapter = null
         binding.recycler.adapter = null
         _binding = null
@@ -205,7 +238,13 @@ class HomeFragment : Fragment() {
                     tab?.position?.let { position ->
                         if (position < vm.categories.size) {
                             vm.selectCategory(vm.categories[position])
-                            scrollToTop()
+                            
+                            // Navigate ViewPager2 to the selected category
+                            if (!vm.isGridView.value) {
+                                binding.categoriesViewPager.setCurrentItem(position, true)
+                            } else {
+                                scrollToTop()
+                            }
                         }
                     }
                 }
@@ -274,9 +313,14 @@ class HomeFragment : Fragment() {
     
     private fun updateViewMode(isGridView: Boolean) {
         binding.sectionsLayout.root.isVisible = isGridView
-        binding.recycler.isVisible = !isGridView
+        binding.recycler.isVisible = false // Old list view disabled
+        binding.categoriesViewPager.isVisible = !isGridView // New ViewPager2 for list mode
         binding.tabLayout.isVisible = !isGridView
         view?.requestLayout()
+        
+        // Update toggle view icon based on current mode
+        val iconRes = if (isGridView) R.drawable.ic_view_list else R.drawable.ic_view_grid
+        binding.fabToggleView.setImageResource(iconRes)
         
         // Synchronize watched states when switching views
         syncWatchedStatesOnViewSwitch(isGridView)
@@ -306,29 +350,108 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupClickListeners() {
-        binding.profileIcon.setOnClickListener { showProfileMenu(it) }
+        // FAB menu click listeners
+        binding.fabMenu.setOnClickListener { 
+            Timber.d("FAB menu clicked, current state: $isFabMenuOpen")
+            toggleFabMenu() 
+        }
+        binding.fabProfile.setOnClickListener { 
+            closeFabMenu()
+            findNavController().navigate(R.id.action_home_to_profile)
+        }
+        binding.fabToggleView.setOnClickListener { 
+            closeFabMenu()
+            vm.toggleViewMode()
+        }
+        
+        // Bottom FAB click listeners
         binding.fabSearch.setOnClickListener { findNavController().navigate(R.id.action_home_to_search) }
         binding.fabStampbook.setOnClickListener { findNavController().navigate(R.id.action_home_to_stampbook) }
+        
+        // Close FAB menu when tapping outside
+        binding.root.setOnClickListener { 
+            if (isFabMenuOpen) {
+                closeFabMenu()
+            }
+        }
     }
     
-    private fun showProfileMenu(anchor: View) {
-        PopupMenu(requireContext(), anchor).apply {
-            menuInflater.inflate(R.menu.profile_menu, menu)
-            setOnMenuItemClickListener { menuItem ->
-                when (menuItem.itemId) {
-                    R.id.action_profile -> {
-                        findNavController().navigate(R.id.action_home_to_profile)
-                        true
-                    }
-                    R.id.action_toggle_view -> {
-                        vm.toggleViewMode()
-                        true
-                    }
-                    else -> false
-                }
-            }
-            show()
+    private fun toggleFabMenu() {
+        if (isFabMenuOpen) {
+            closeFabMenu()
+        } else {
+            openFabMenu()
         }
+    }
+    
+    private fun openFabMenu() {
+        Timber.d("Opening FAB menu")
+        isFabMenuOpen = true
+        
+        // Prepare views - make them visible but invisible via alpha/scale
+        binding.fabMenuProfile.visibility = View.VISIBLE
+        binding.fabMenuToggle.visibility = View.VISIBLE
+        binding.fabMenuProfile.alpha = 0f
+        binding.fabMenuToggle.alpha = 0f
+        binding.fabMenuProfile.scaleX = 0f
+        binding.fabMenuProfile.scaleY = 0f
+        binding.fabMenuToggle.scaleX = 0f
+        binding.fabMenuToggle.scaleY = 0f
+        
+        // Rotate main FAB
+        val rotateAnim = AnimationUtils.loadAnimation(requireContext(), R.anim.fab_rotate_forward)
+        binding.fabMenu.startAnimation(rotateAnim)
+        
+        // Animate first menu item
+        binding.fabMenuProfile.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(300)
+            .setInterpolator(android.view.animation.OvershootInterpolator())
+            .start()
+        
+        // Animate second menu item with slight delay for staggered effect
+        binding.fabMenuToggle.postDelayed({
+            binding.fabMenuToggle.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(300)
+                .setInterpolator(android.view.animation.OvershootInterpolator())
+                .start()
+        }, 50)
+    }
+    
+    private fun closeFabMenu() {
+        isFabMenuOpen = false
+        
+        // Rotate main FAB back
+        val rotateAnim = AnimationUtils.loadAnimation(requireContext(), R.anim.fab_rotate_backward)
+        binding.fabMenu.startAnimation(rotateAnim)
+        
+        // Animate menu items out
+        binding.fabMenuProfile.animate()
+            .alpha(0f)
+            .scaleX(0f)
+            .scaleY(0f)
+            .setDuration(200)
+            .setInterpolator(android.view.animation.AccelerateInterpolator())
+            .withEndAction {
+                binding.fabMenuProfile.visibility = View.GONE
+            }
+            .start()
+        
+        binding.fabMenuToggle.animate()
+            .alpha(0f)
+            .scaleX(0f)
+            .scaleY(0f)
+            .setDuration(200)
+            .setInterpolator(android.view.animation.AccelerateInterpolator())
+            .withEndAction {
+                binding.fabMenuToggle.visibility = View.GONE
+            }
+            .start()
     }
     
     private fun setupScrollListener() {
@@ -341,9 +464,57 @@ class HomeFragment : Fragment() {
         }
     }
     
+    private fun setupCategoryPager() {
+        categoryPagerAdapter = CategoryPagerAdapter(
+            categories = vm.categories,
+            movieClickHandler = { movie ->
+                val action = com.example.watchbook.ui.home.HomeFragmentDirections.actionHomeToDetail(movie.id)
+                findNavController().navigate(action)
+            },
+            toggleWatchedHandler = { movie ->
+                Timber.d("Toggling watched status for movie: ${movie.title}")
+                
+                // Update database (this will trigger observers to sync all views)
+                vm.toggleWatchedStatus(movie)
+            },
+            isWatchedChecker = { movieId -> vm.isMovieWatched(movieId) },
+            lifecycleOwner = viewLifecycleOwner
+        )
+        
+        // Set up the movies flow provider
+        categoryPagerAdapter.setMoviesFlowProvider { category ->
+            vm.getMoviesForCategory(category)
+        }
+        
+        binding.categoriesViewPager.adapter = categoryPagerAdapter
+        
+        // Add page change callback to sync with tabs
+        binding.categoriesViewPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                super.onPageSelected(position)
+                val category = vm.categories[position]
+                vm.selectCategory(category)
+                
+                // Update tab selection
+                binding.tabLayout.selectTab(binding.tabLayout.getTabAt(position))
+                
+                Timber.d("ViewPager page changed to: ${category.displayName}")
+            }
+        })
+        
+        // Set initial page to match selected category
+        val initialCategoryIndex = vm.categories.indexOfFirst { it == vm.selectedCategory.value }
+        if (initialCategoryIndex != -1) {
+            binding.categoriesViewPager.setCurrentItem(initialCategoryIndex, false)
+        }
+    }
+    
+
+    
     private fun scrollToTop() {
         if (binding.recycler.isVisible) {
-            binding.recycler.scrollToPosition(0)
+            // Use smooth scrolling for better UX
+            binding.recycler.smoothScrollToPosition(0)
         }
         if (sectionsBinding.scrollContent.isVisible) {
             sectionsBinding.scrollContent.smoothScrollTo(0, 0)

@@ -1,30 +1,24 @@
 package com.example.watchbook.ui.home
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
 import com.example.watchbook.databinding.ItemMovieStampGridBinding
 import androidx.core.view.isVisible
 import androidx.paging.PagingDataAdapter
-import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
+import com.example.watchbook.utils.MovieDiffUtil
+import com.example.watchbook.utils.HapticUtils
+import com.example.watchbook.utils.ImageLoader
 import timber.log.Timber
 
 class MovieStampAdapter(
     private val onClick: (Movie) -> Unit,
     private val onToggleWatched: (Movie) -> Unit,  // Callback for stamp toggle
     private val isWatched: (Int) -> Boolean  // Function to check if movie is watched
-) : PagingDataAdapter<Movie, MovieStampAdapter.VH>(DIFF) {
+) : PagingDataAdapter<Movie, MovieStampAdapter.VH>(MovieDiffUtil) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val binding = ItemMovieStampGridBinding.inflate(
@@ -49,20 +43,13 @@ class MovieStampAdapter(
         private val poster = binding.poster
         private val stampOverlay = binding.stampOverlay
         private val movieTitle = binding.movieTitle
-        private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vibratorManager = binding.root.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vibratorManager.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            binding.root.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
+
 
         fun bind(item: Movie) {
             // Set longer long press timeout for better UX
             itemView.isLongClickable = true
-            val imageUrl = "https://image.tmdb.org/t/p/w500${item.posterPath}"
             val movieIsWatched = isWatched(item.id)
-            Timber.d("Loading image: $imageUrl for ${item.title}, isWatched: $movieIsWatched")
+            Timber.d("Binding movie: ${item.title}, isWatched: $movieIsWatched")
             
             // Set movie title
             movieTitle.text = item.title
@@ -71,19 +58,8 @@ class MovieStampAdapter(
             stampOverlay.isVisible = movieIsWatched
             stampOverlay.alpha = 1.0f // Reset to full opacity for proper binding
             
-            // Coil load with error handling
-            poster.load(imageUrl) {
-                placeholder(R.drawable.ic_launcher_foreground) // Temporary placeholder
-                error(R.drawable.ic_launcher_foreground) // Error placeholder
-                listener(
-                    onSuccess = { _, _ -> 
-                        Timber.d("Image loaded successfully for ${item.title}")
-                    },
-                    onError = { _, error -> 
-                        Timber.e("Failed to load image for ${item.title}: ${error.throwable.message}")
-                    }
-                )
-            }
+            // Load poster image using utility
+            ImageLoader.loadMoviePoster(poster, item.posterPath, ImageLoader.SIZE_W500)
             
             // Regular click for detail navigation
             itemView.setOnClickListener { onClick(item) }
@@ -92,13 +68,8 @@ class MovieStampAdapter(
             itemView.setOnLongClickListener {
                 Timber.d("Long press detected for ${item.title}")
                 
-                // Much stronger haptic feedback (2x longer)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(400)
-                }
+                // Strong haptic feedback using utility
+                HapticUtils.performStrongVibration(itemView.context)
                 
                 // Dramatic stamp animation with corrected logic
                 val currentWatchedState = isWatched(item.id) // Get fresh state
@@ -138,10 +109,5 @@ class MovieStampAdapter(
         }
     }
 
-    companion object {
-        private val DIFF = object : DiffUtil.ItemCallback<Movie>() {
-            override fun areItemsTheSame(a: Movie, b: Movie) = a.id == b.id
-            override fun areContentsTheSame(a: Movie, b: Movie) = a == b // This will catch watched status changes
-        }
-    }
+
 }

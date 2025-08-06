@@ -1,17 +1,13 @@
 package com.example.watchbook.ui.detail
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
 import com.example.watchbook.databinding.ItemCastMemberBinding
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import com.example.watchbook.R
 import com.example.watchbook.domain.model.Cast
+import com.example.watchbook.utils.ImageLoader
 
 class CastAdapter : ListAdapter<Cast, CastAdapter.CastViewHolder>(CastDiffCallback()) {
 
@@ -37,11 +33,7 @@ class CastAdapter : ListAdapter<Cast, CastAdapter.CastViewHolder>(CastDiffCallba
             actorName.text = cast.name
             characterName.text = cast.character
             
-            profileImage.load(cast.getProfileImageUrl()) {
-                placeholder(R.drawable.ic_launcher_background)
-                error(R.drawable.ic_launcher_background)
-                crossfade(true)
-            }
+            ImageLoader.loadProfileImage(profileImage, cast.profilePath)
         }
     }
 

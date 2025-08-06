@@ -74,6 +74,11 @@ class HomeViewModel @Inject constructor(
 
     /** Expose repository for genre resolution */
     fun getRepository(): MovieRepository = repo
+    
+    /** Get movies flow for a specific category (for ViewPager2) */
+    fun getMoviesForCategory(category: MovieCategory): Flow<PagingData<Movie>> {
+        return repo.pagedMovies(category).cachedIn(viewModelScope)
+    }
 
     /** Switch to a different movie category */
     fun selectCategory(category: MovieCategory) {

@@ -1,10 +1,6 @@
 package com.example.watchbook.ui.home
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,10 +8,10 @@ import android.widget.ImageView
 import android.widget.TextView
 import com.example.watchbook.databinding.ItemFeaturedMovieBinding
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.repository.MovieRepository
+import com.example.watchbook.utils.HapticUtils
+import com.example.watchbook.utils.ImageLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -154,14 +150,7 @@ class FeaturedMovieAdapter(
         private val stamp: ImageView = binding.featuredStamp
         
         private var currentMovie: Movie? = null
-        @Suppress("DEPRECATION")
-        private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vibratorManager = binding.root.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vibratorManager.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            binding.root.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
+
 
         fun bind(movie: Movie) {
             // Enable enhanced long press
@@ -183,13 +172,8 @@ class FeaturedMovieAdapter(
                 }
             }
 
-            // Load backdrop image for featured carousel (wide format)
-            val imageUrl = "https://image.tmdb.org/t/p/w1280${movie.backdropPath ?: movie.posterPath}"
-            poster.load(imageUrl) {
-                placeholder(R.drawable.placeholder_movie)
-                error(R.drawable.placeholder_movie)
-                crossfade(true)
-            }
+            // Load backdrop image for featured carousel using utility
+            ImageLoader.loadBackdropImage(poster, movie.backdropPath, movie.posterPath)
 
             // Show/hide watched stamp
             val isWatched = isWatchedChecker(movie.id)
@@ -200,13 +184,8 @@ class FeaturedMovieAdapter(
             
             // Enhanced long press for stamp toggle with animation
             binding.root.setOnLongClickListener {
-                // Much stronger haptic feedback (2x longer)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(400)
-                }
+                // Strong haptic feedback using utility
+                HapticUtils.performStrongVibration(binding.root.context)
                 
                 // Dramatic stamp animation for featured movies
                 stamp.animate()

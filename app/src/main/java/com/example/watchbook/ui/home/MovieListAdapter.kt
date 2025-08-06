@@ -1,29 +1,23 @@
 package com.example.watchbook.ui.home
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
-import com.example.watchbook.databinding.ItemMovieListBinding
+import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import androidx.core.view.isVisible
 import androidx.paging.PagingDataAdapter
-import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
+import com.example.watchbook.utils.MovieDiffUtil
+import com.example.watchbook.utils.HapticUtils
+import com.example.watchbook.utils.ImageLoader
 
 class MovieListAdapter(
     private val onClick: (Movie) -> Unit,
     private val onToggleWatched: (Movie) -> Unit,
     private val isWatched: (Int) -> Boolean
-) : PagingDataAdapter<Movie, MovieListAdapter.MovieViewHolder>(DIFF_CALLBACK) {
+) : PagingDataAdapter<Movie, MovieListAdapter.MovieViewHolder>(MovieDiffUtil) {
     
     private var recyclerView: RecyclerView? = null
     
@@ -31,20 +25,10 @@ class MovieListAdapter(
         timber.log.Timber.d("MovieListAdapter created")
     }
 
-    companion object {
-        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<Movie>() {
-            override fun areItemsTheSame(oldItem: Movie, newItem: Movie): Boolean {
-                return oldItem.id == newItem.id
-            }
 
-            override fun areContentsTheSame(oldItem: Movie, newItem: Movie): Boolean {
-                return oldItem == newItem
-            }
-        }
-    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
-        val binding = ItemMovieListBinding.inflate(
+        val binding = ItemMovieUnifiedBinding.inflate(
             LayoutInflater.from(parent.context),
             parent,
             false
@@ -95,27 +79,18 @@ class MovieListAdapter(
         }
     }
 
-    inner class MovieViewHolder(private val binding: ItemMovieListBinding) : RecyclerView.ViewHolder(binding.root) {
-        private val poster = binding.poster
+    inner class MovieViewHolder(private val binding: ItemMovieUnifiedBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val poster = binding.moviePoster
         private val movieTitle = binding.movieTitle
         private val movieOverview = binding.movieOverview
         private val movieReleaseDate = binding.movieReleaseDate
-        private val watchedBadge = binding.watchedBadge
-        private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vibratorManager = binding.root.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vibratorManager.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            binding.root.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
+        private val watchedBadge = binding.watchedIndicator
+
 
         fun bind(movie: Movie) {
             // Enable enhanced long press
             itemView.isLongClickable = true
-            val imageUrl = "https://image.tmdb.org/t/p/w500${movie.posterPath}"
             val movieIsWatched = isWatched(movie.id)
-
-            // PERFORMANCE FIX: Removed excessive debug logging that was spamming logcat
 
             // Set movie data
             movieTitle.text = movie.title
@@ -130,33 +105,16 @@ class MovieListAdapter(
             watchedBadge.isVisible = movieIsWatched
             watchedBadge.alpha = 1.0f // Reset to full opacity for proper binding
 
-            // Load poster image with better placeholders
-            poster.load(imageUrl) {
-                placeholder(R.drawable.ic_launcher_foreground)
-                error(R.drawable.ic_launcher_foreground)
-                crossfade(300)
-                listener(
-                    onSuccess = { _, _ -> 
-                        // Image loaded successfully
-                    },
-                    onError = { _, error -> 
-                        timber.log.Timber.e("List image failed for ${movie.title}: ${error.throwable.message}")
-                    }
-                )
-            }
+            // Load poster image using utility
+            ImageLoader.loadMoviePoster(poster, movie.posterPath, ImageLoader.SIZE_W500)
 
             // Click listeners
             itemView.setOnClickListener { onClick(movie) }
             itemView.setOnLongClickListener {
                 timber.log.Timber.d("Long press detected for ${movie.title}")
                 
-                // Much stronger haptic feedback (2x longer)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(400)
-                }
+                // Strong haptic feedback using utility
+                HapticUtils.performStrongVibration(itemView.context)
                 
                 // Dramatic badge animation with corrected logic
                 val currentWatchedState = isWatched(movie.id) // Get fresh state
