@@ -105,6 +105,21 @@ class HomeFragment : Fragment() {
 
         val toggleWatchedHandler = { movie: Movie ->
             Timber.d("Toggling watched status for movie: ${movie.title}")
+            
+            // Get current state and calculate new state
+            val currentWatchedState = vm.isMovieWatched(movie.id)
+            val newWatchedState = !currentWatchedState
+            
+            // Optimistically update UI immediately for better UX in both views
+            if (vm.isGridView.value) {
+                // Update grid view (featured carousel)
+                featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
+            } else {
+                // Update list view
+                listAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
+            }
+            
+            // Then update the database (this will trigger the observer to sync all views)
             vm.toggleWatchedStatus(movie)
         }
 
@@ -221,10 +236,34 @@ class HomeFragment : Fragment() {
         }
         
         viewLifecycleOwner.lifecycleScope.launch {
-            vm.watchedMovieIds.collectLatest {
+            vm.watchedMovieIds.collectLatest { watchedIds ->
+                Timber.d("Watched movie IDs updated: ${watchedIds.size} movies")
+                
+                // Update the appropriate view based on current mode
                 if (vm.isGridView.value) {
-                    featuredAdapter.notifyDataSetChanged()
+                    // Update grid view components
                     sectionsAdapter.refreshAllHorizontalAdapters()
+                    
+                    // Also update featured adapter to ensure sync in case of any missed updates
+                    // This acts as a safety net for the optimistic updates
+                    // We delay slightly to let any pending optimistic updates finish
+                    kotlinx.coroutines.delay(100)
+                    
+                    // Check if any featured movies need sync correction
+                    val featuredMovies = vm.movieSections.value.find { 
+                        it.category == com.example.watchbook.domain.model.MovieCategory.Popular 
+                    }?.movies?.take(5) ?: emptyList()
+                    
+                    featuredMovies.forEach { movie ->
+                        val expectedState = watchedIds.contains(movie.id)
+                        // This will correct any state mismatches without causing layout issues
+                        featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, expectedState)
+                    }
+                } else {
+                    // Update list view - refresh the adapter to show updated badges
+                    // PagingDataAdapter will automatically handle the state changes
+                    // We use notifyDataSetChanged as a fallback for any missed optimistic updates
+                    listAdapter.notifyDataSetChanged()
                 }
             }
         }
@@ -235,6 +274,32 @@ class HomeFragment : Fragment() {
         binding.recycler.isVisible = !isGridView
         binding.tabLayout.isVisible = !isGridView
         view?.requestLayout()
+        
+        // Synchronize watched states when switching views
+        syncWatchedStatesOnViewSwitch(isGridView)
+    }
+
+    private fun syncWatchedStatesOnViewSwitch(toGridView: Boolean) {
+        val watchedIds = vm.watchedMovieIds.value
+        Timber.d("Syncing watched states on view switch to ${if (toGridView) "grid" else "list"}, ${watchedIds.size} watched movies")
+        
+        if (toGridView) {
+            // Switching to grid view - sync featured carousel and sections
+            sectionsAdapter.refreshAllHorizontalAdapters()
+            
+            // Sync featured movies
+            val featuredMovies = vm.movieSections.value.find { 
+                it.category == com.example.watchbook.domain.model.MovieCategory.Popular 
+            }?.movies?.take(5) ?: emptyList()
+            
+            featuredMovies.forEach { movie ->
+                val expectedState = watchedIds.contains(movie.id)
+                featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, expectedState)
+            }
+        } else {
+            // Switching to list view - refresh the paging adapter
+            listAdapter.notifyDataSetChanged()
+        }
     }
 
     private fun setupClickListeners() {
