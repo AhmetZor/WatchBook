@@ -46,12 +46,11 @@ class MovieListAdapter(
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
         val movie = getItem(position)
-        timber.log.Timber.d("MovieListAdapter onBindViewHolder - position: $position, movie: ${movie?.title}")
+        // PERFORMANCE FIX: Remove excessive logging that was spamming logcat and slowing UI
         if (movie != null) {
             holder.bind(movie)
-        } else {
-            timber.log.Timber.w("MovieListAdapter - movie at position $position is null")
         }
+        // Note: With enablePlaceholders = false, we shouldn't get null items anymore
     }
 
     inner class MovieViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -66,14 +65,16 @@ class MovieListAdapter(
             val imageUrl = "https://image.tmdb.org/t/p/w500${movie.posterPath}"
             val movieIsWatched = isWatched(movie.id)
 
-            timber.log.Timber.d("=== LIST ADAPTER BINDING: ${movie.title} ===")
-            timber.log.Timber.d("Movie ID: ${movie.id}, Overview: ${movie.overview?.take(50)}")
-            timber.log.Timber.d("Poster URL: $imageUrl")
+            // PERFORMANCE FIX: Removed excessive debug logging that was spamming logcat
 
             // Set movie data
             movieTitle.text = movie.title
             movieOverview.text = movie.overview ?: "No overview available"
-            movieReleaseDate.text = movie.releaseDate?.substring(0, 4) ?: "Unknown"
+            movieReleaseDate.text = if (movie.releaseDate?.length ?: 0 >= 4) {
+                movie.releaseDate!!.substring(0, 4)
+            } else {
+                "Unknown"
+            }
 
             // Show/hide watched badge
             watchedBadge.isVisible = movieIsWatched
@@ -86,7 +87,7 @@ class MovieListAdapter(
                 crossfade(300)
                 listener(
                     onSuccess = { _, _ -> 
-                        timber.log.Timber.d("List image loaded successfully for ${movie.title}")
+                        // Image loaded successfully
                     },
                     onError = { _, error -> 
                         timber.log.Timber.e("List image failed for ${movie.title}: ${error.throwable.message}")

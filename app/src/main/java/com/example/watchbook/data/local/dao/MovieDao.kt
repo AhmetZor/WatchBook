@@ -21,4 +21,7 @@ interface MovieDao {
     
     @Query("SELECT * FROM movies WHERE id = :movieId LIMIT 1")
     suspend fun getMovieById(movieId: Int): MovieEntity?
+    
+    @Query("SELECT * FROM movies WHERE category = :category ORDER BY pageOrder ASC LIMIT :limit")
+    suspend fun getMoviesByCategory(category: String, limit: Int): List<MovieEntity>
 }

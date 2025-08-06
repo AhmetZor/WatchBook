@@ -2,59 +2,48 @@
 <androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:card_view="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="140dp"
-    android:layout_height="200dp"
-    android:layout_margin="4dp"
-    
-    card_view:cardCornerRadius="12dp"
-    card_view:cardUseCompatPadding="true"
-    card_view:cardElevation="4dp">
+    android:layout_width="160dp"
+    android:layout_height="240dp"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="2dp"
+    card_view:cardCornerRadius="16dp"
+    card_view:cardUseCompatPadding="false"
+    card_view:cardElevation="8dp">
 
-    <!-- Main poster image -->
-    <ImageView
-        android:id="@+id/poster"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        android:contentDescription="@string/poster"
-        android:background="#F0F0F0"/>
+        android:layout_height="match_parent">
 
-    <!-- Gradient overlay at bottom -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="80dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/gradient_bottom_overlay" />
+        <!-- Main poster image -->
+        <ImageView
+            android:id="@+id/poster"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:contentDescription="@string/poster"
+            android:background="#F0F0F0"/>
 
-    <!-- Movie title text -->
-    <TextView
-        android:id="@+id/movieTitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginBottom="8dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
-        android:textColor="@android:color/white"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:shadowColor="#80000000"
-        android:shadowDx="1"
-        android:shadowDy="1"
-        android:shadowRadius="2"
-        tools:text="How to Train Your Dragon" />
+        <!-- Stamp overlay for watched movies -->
+        <ImageView
+            android:id="@+id/stampOverlay"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="12dp"
+            android:src="@drawable/ic_stamp_watched"
+            android:visibility="gone"
+            android:contentDescription="Watched stamp" />
 
-    <!-- Stamp overlay for watched movies -->
-    <ImageView
-        android:id="@+id/stampOverlay"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="8dp"
-        android:src="@drawable/ic_stamp_watched"
-        android:visibility="gone"
-        android:contentDescription="Watched stamp" />
+        <!-- Hidden title for adapter compatibility -->
+        <TextView
+            android:id="@+id/movieTitle"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            tools:text="Hidden Title" />
+
+    </FrameLayout>
 
 </androidx.cardview.widget.CardView>

@@ -9,9 +9,12 @@ import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.domain.repository.MovieRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -41,31 +44,44 @@ class HomeViewModel @Inject constructor(
     private val _movieSections = MutableStateFlow<List<MovieSection>>(emptyList())
     val movieSections: StateFlow<List<MovieSection>> = _movieSections
 
-    /** Movies flow that changes based on selected category - kept pure without watched status */
+    /** Movies flow that changes based on selected category - simple and clean like SearchViewModel */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val moviesFlow: Flow<PagingData<Movie>> = _selectedCategory.flatMapLatest { category ->
-        Timber.d("Loading movies for category: ${category.displayName}")
-        repo.pagedMovies(category).cachedIn(viewModelScope)
-    }
+    val moviesFlow: Flow<PagingData<Movie>> = _selectedCategory
+        .flatMapLatest { category: MovieCategory ->
+            Timber.d("Loading movies for category: ${category.displayName}")
+            repo.pagedMovies(category).cachedIn(viewModelScope)
+        }
+    
+
     
     init {
-        // Observe watched movie IDs and update local state
+        // Load sections once for grid view
+        loadMovieSections()
+        
+        // Initialize watched movie IDs without active collection (like SearchViewModel)
+        // The PagingSource will fetch fresh watched IDs for each page
         viewModelScope.launch {
-            repo.getWatchedMovieIds().collect { watchedIds ->
+            try {
+                val watchedIds = repo.getWatchedMovieIds().first()
                 _watchedMovieIds.value = watchedIds.toSet()
-                Timber.d("Updated watched movie IDs: ${watchedIds.size} movies")
+                Timber.d("Initialized watched movie IDs: ${watchedIds.size} movies")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to initialize watched movie IDs")
+                _watchedMovieIds.value = emptySet()
             }
         }
-        
-        // Load sections for grid view
-        loadMovieSections()
     }
+
+    /** Expose repository for genre resolution */
+    fun getRepository(): MovieRepository = repo
 
     /** Switch to a different movie category */
     fun selectCategory(category: MovieCategory) {
         if (_selectedCategory.value != category) {
             Timber.d("Switching to category: ${category.displayName}")
             _selectedCategory.value = category
+        } else {
+            Timber.d("Category ${category.displayName} already selected, no switch needed")
         }
     }
 
@@ -75,7 +91,17 @@ class HomeViewModel @Inject constructor(
             try {
                 val newStatus = repo.toggleWatchedStatus(movie.id)
                 Timber.d("Toggled watched status for ${movie.title}: $newStatus")
-                // The watched IDs flow will automatically update through the init block
+                
+                // Manually update local state (like SearchViewModel approach)
+                val currentWatchedIds = _watchedMovieIds.value.toMutableSet()
+                if (newStatus) {
+                    currentWatchedIds.add(movie.id)
+                } else {
+                    currentWatchedIds.remove(movie.id)
+                }
+                _watchedMovieIds.value = currentWatchedIds
+                
+                Timber.d("Updated local watched movie IDs: ${currentWatchedIds.size} movies")
             } catch (e: Exception) {
                 Timber.e(e, "Failed to toggle watched status for ${movie.title}")
             }
@@ -92,31 +118,40 @@ class HomeViewModel @Inject constructor(
         _isGridView.value = !_isGridView.value
         Timber.d("View mode toggled to: ${if (_isGridView.value) "Grid Sections" else "List"}")
     }
+
+    /** Set the view mode directly */
+    fun setViewMode(isGridView: Boolean) {
+        if (_isGridView.value != isGridView) {
+            _isGridView.value = isGridView
+            Timber.d("View mode set to: ${if (isGridView) "Grid Sections" else "List"}")
+        }
+    }
     
     /** Load movie sections for grid view */
     private fun loadMovieSections() {
         viewModelScope.launch {
             try {
                 Timber.d("Starting to load movie sections...")
-                val sections = mutableListOf<MovieSection>()
                 
-                // Load movies for each category
-                categories.forEach { category ->
-                    try {
-                        Timber.d("Loading movies for category: ${category.displayName}")
-                        val movies = repo.getMoviesForSection(category, limit = 10)
-                        sections.add(MovieSection(category, movies))
-                        Timber.d("Loaded ${movies.size} movies for ${category.displayName} section")
-                        
-                        // Log first few movie titles for debugging
-                        movies.take(3).forEach { movie ->
-                            Timber.d("  - ${movie.title}")
+                // PERFORMANCE FIX: Load all categories concurrently instead of sequentially
+                val sections = categories.map { category ->
+                    async {
+                        try {
+                            Timber.d("Loading movies for category: ${category.displayName}")
+                            val movies = repo.getMoviesForSection(category, limit = 10)
+                            Timber.d("Loaded ${movies.size} movies for ${category.displayName} section")
+                            
+                            // Log first few movie titles for debugging
+                            movies.take(3).forEach { movie ->
+                                Timber.d("  - ${movie.title}")
+                            }
+                            MovieSection(category, movies)
+                        } catch (e: Exception) {
+                            Timber.e(e, "Failed to load movies for ${category.displayName}")
+                            MovieSection(category, emptyList())
                         }
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to load movies for ${category.displayName}")
-                        sections.add(MovieSection(category, emptyList()))
                     }
-                }
+                }.awaitAll()
                 
                 _movieSections.value = sections
                 Timber.d("Successfully loaded ${sections.size} movie sections with total movies: ${sections.sumOf { it.movies.size }}")
@@ -130,24 +165,30 @@ class HomeViewModel @Inject constructor(
                             id = 1 + category.hashCode(), 
                             title = "Test Movie 1 - ${category.displayName}", 
                             posterPath = "/test1.jpg", 
+                            backdropPath = "/test1_backdrop.jpg",
                             overview = "Test overview for movie 1", 
-                            releaseDate = "2024-01-01", 
+                            releaseDate = "2024-01-01",
+                            genreIds = listOf(28, 12, 14), // Action, Adventure, Fantasy 
                             isWatched = false
                         ),
                         Movie(
                             id = 2 + category.hashCode(), 
                             title = "Test Movie 2 - ${category.displayName}", 
                             posterPath = "/test2.jpg", 
+                            backdropPath = "/test2_backdrop.jpg",
                             overview = "Test overview for movie 2", 
-                            releaseDate = "2024-01-02", 
+                            releaseDate = "2024-01-02",
+                            genreIds = listOf(18, 53, 9648), // Drama, Thriller, Mystery
                             isWatched = false
                         ),
                         Movie(
                             id = 3 + category.hashCode(), 
                             title = "Test Movie 3 - ${category.displayName}", 
                             posterPath = "/test3.jpg", 
+                            backdropPath = "/test3_backdrop.jpg",
                             overview = "Test overview for movie 3", 
-                            releaseDate = "2024-01-03", 
+                            releaseDate = "2024-01-03",
+                            genreIds = listOf(35, 10749, 10751), // Comedy, Romance, Family
                             isWatched = false
                         )
                     )

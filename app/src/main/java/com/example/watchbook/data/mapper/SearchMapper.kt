@@ -12,8 +12,10 @@ fun SearchMovieDto.toDomain(isWatched: Boolean = false): Movie {
         id = id,
         title = title,
         posterPath = posterPath,
+        backdropPath = backdropPath,
         overview = overview,
         releaseDate = releaseDate,
+        genreIds = genreIds,
         isWatched = isWatched
     )
 }
@@ -23,8 +25,10 @@ fun DiscoverMovieDto.toDomain(isWatched: Boolean = false): Movie {
         id = id,
         title = title,
         posterPath = posterPath,
+        backdropPath = backdropPath,
         overview = overview,
         releaseDate = releaseDate,
+        genreIds = genreIds,
         isWatched = isWatched
     )
 }

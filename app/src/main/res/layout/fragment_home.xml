@@ -7,107 +7,141 @@
     android:layout_height="match_parent"
     tools:context=".ui.home.HomeFragment">
 
-    <!-- Movie Category Tabs -->
+    <!-- Main Content Area -->
+    <FrameLayout
+        android:id="@+id/main_content_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toBottomOf="@+id/topBar"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- Include the sections layout -->
+        <include
+            android:id="@+id/sections_layout"
+            layout="@layout/fragment_home_sections"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="visible" />
+
+        <!-- List View RecyclerView with TabLayout spacing when needed -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="56dp"
+            android:paddingBottom="100dp"
+            android:visibility="gone"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            android:orientation="vertical"
+            tools:listitem="@layout/item_movie_list"
+            tools:visibility="visible" />
+
+    </FrameLayout>
+
+    <!-- TabLayout for category filtering - positioned as overlay -->
     <com.google.android.material.tabs.TabLayout
-        android:paddingTop="40dp"
         android:id="@+id/tabLayout"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="gone"
+        android:background="#E0000000"
+        android:elevation="10dp"
+        app:tabTextColor="@android:color/white"
+        app:tabSelectedTextColor="@android:color/white"
+        app:tabIndicatorColor="@android:color/white"
         app:tabMode="scrollable"
         app:tabGravity="start"
-        app:tabIndicatorColor="?attr/colorPrimary"
-        app:tabSelectedTextColor="?attr/colorPrimary"
-        app:tabTextColor="?attr/colorOnSurface"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- List View RecyclerView -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:clipToPadding="false"
-        android:paddingTop="8dp"
-        android:visibility="gone"
-
-        app:layout_constraintTop_toBottomOf="@id/tabLayout"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/topBar"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
+        android:visibility="gone" />
 
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        android:orientation="vertical"
-
-        tools:listitem="@layout/item_movie_list" />
-
-    <!-- Sections View RecyclerView -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/sectionsRecycler"
+    <!-- Fixed Top Bar -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/topBar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:paddingTop="88dp"
-        android:paddingBottom="16dp"
-        android:clipToPadding="false"
-        android:visibility="visible"
-
-        
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        android:orientation="vertical"
-        tools:listitem="@layout/item_movie_section" />
-
-    <!-- Profile Icon (Placeholder) -->
-    <ImageView
-        android:id="@+id/profile_icon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginTop="80dp"
-        android:layout_marginStart="16dp"
-        android:background="@drawable/fab_background"
-        android:src="@drawable/ic_person"
-        android:scaleType="centerInside"
-        android:padding="12dp"
+        android:layout_height="100dp"
+        android:background="#E0000000"
+        android:elevation="8dp"
+        android:paddingTop="37dp"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        android:contentDescription="Profile" />
+        app:layout_constraintEnd_toEndOf="parent">
+        
+        <ImageView
+            android:id="@+id/profile_icon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="16dp"
+            android:background="@drawable/fab_background"
+            android:src="@drawable/ic_person"
+            android:scaleType="centerInside"
+            android:padding="8dp"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            android:contentDescription="Profile" />
+        
+        <TextView
+            android:id="@+id/app_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="WatchBook"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/white"
+            android:fontFamily="sans-serif-medium"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+            
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- Bottom Floating Buttons -->
-    <!-- Search FAB -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_search"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="88dp"
-        android:layout_marginBottom="32dp"
-        app:fabSize="normal"
-        app:backgroundTint="#FFEB3B"
-        app:borderWidth="3dp"
-        app:elevation="8dp"
-        app:srcCompat="@drawable/ic_search"
-        app:tint="#000000"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:contentDescription="Search" />
-
-    <!-- Stampbook FAB -->
+    <!-- Bottom Navigation Buttons -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_stampbook"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="32dp"
-        android:layout_marginBottom="32dp"
+        android:layout_marginStart="40dp"
+        android:layout_marginBottom="40dp"
+        android:contentDescription="Stampbook"
+        app:backgroundTint="#80000000"
+        app:borderWidth="0dp"
+        app:elevation="0dp"
         app:fabSize="normal"
-        app:backgroundTint="#FFEB3B"
-        app:borderWidth="3dp"
-        app:elevation="8dp"
+        app:hoveredFocusedTranslationZ="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:pressedTranslationZ="0dp"
         app:srcCompat="@drawable/ic_book"
-        app:tint="#000000"
+        app:maxImageSize="35dp"
+        app:fabCustomSize="65dp"
+        app:tint="#FFFFFF"
+        />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_search"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="40dp"
+        android:layout_marginBottom="40dp"
+        app:fabSize="normal"
+        app:backgroundTint="#80000000"
+        app:borderWidth="0dp"
+        app:elevation="0dp"
+        app:hoveredFocusedTranslationZ="0dp"
+        app:pressedTranslationZ="0dp"
+        app:srcCompat="@drawable/ic_search"
+        app:tint="#FFFFFF"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        android:contentDescription="Stampbook" />
+        app:maxImageSize="35dp"
+        app:fabCustomSize="65dp"
+        android:contentDescription="Search" />
+
+
 
 </androidx.constraintlayout.widget.ConstraintLayout>

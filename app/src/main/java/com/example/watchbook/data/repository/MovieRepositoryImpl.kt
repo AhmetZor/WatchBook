@@ -1,14 +1,16 @@
 // data/repository/MovieRepositoryImpl.kt
 package com.example.watchbook.data.repository
 
-import androidx.paging.*
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
 import com.example.watchbook.data.local.AppDatabase
 import com.example.watchbook.data.local.dao.MovieDao
 import com.example.watchbook.data.local.dao.WatchedMovieDao
 import com.example.watchbook.data.local.entity.WatchedMovieEntity
 import com.example.watchbook.data.mapper.toDomain
 import com.example.watchbook.data.mapper.*
-import com.example.watchbook.data.remote.PagedMovieMediator
+import com.example.watchbook.data.remote.HomeMoviesPagingSource
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.MovieRepository
@@ -26,19 +28,18 @@ class MovieRepositoryImpl @Inject constructor(
     private val watchedMovieDao: WatchedMovieDao
 ) : MovieRepository {
 
-    @OptIn(ExperimentalPagingApi::class)
-    override fun pagedMovies(category: MovieCategory): Flow<PagingData<Movie>> {
-        val pagingSourceFactory = { movieDao.pagingSource(category.path) }
+    // Cache for genres to avoid repeated API calls
+    private var genresCache: List<Genre>? = null
 
+    override fun pagedMovies(category: MovieCategory): Flow<PagingData<Movie>> {
         return Pager(
-            config = PagingConfig(pageSize = 20),
-            remoteMediator = PagedMovieMediator(category, api, db),
-            pagingSourceFactory = pagingSourceFactory
-        ).flow.map { pagingData ->
-            pagingData.map { movieEntity ->
-                movieEntity.toDomain(isWatched = false) // Default to false, UI will handle watched status separately
-            }
-        }
+            config = PagingConfig(
+                pageSize = 20,
+                prefetchDistance = 5,
+                initialLoadSize = 20
+            ),
+            pagingSourceFactory = { HomeMoviesPagingSource(api, category, watchedMovieDao) }
+        ).flow
     }
 
     // Stamp Collection System Implementation
@@ -78,7 +79,8 @@ class MovieRepositoryImpl @Inject constructor(
     
     override suspend fun getMoviesForSection(category: MovieCategory, limit: Int): List<Movie> {
         try {
-            // Fetch movies from API based on category
+            Timber.d("Loading movies for section ${category.displayName}")
+            
             val response = when (category) {
                 MovieCategory.Popular -> api.popularMovies(page = 1)
                 MovieCategory.NowPlaying -> api.nowPlayingMovies(page = 1)
@@ -155,5 +157,38 @@ class MovieRepositoryImpl @Inject constructor(
             Timber.e(e, "Failed to load movie reviews for ID: $movieId")
             emptyList()
         }
+    }
+
+    override suspend fun getAllGenres(): List<Genre> {
+        // Return cached genres if available
+        genresCache?.let { 
+            Timber.d("🎭 Returning ${it.size} cached genres")
+            return it 
+        }
+        
+        return try {
+            Timber.d("🎭 Loading genres from API...")
+            val genresResponse = api.movieGenres()
+            val genres = genresResponse.toDomain()
+            genresCache = genres // Cache the result
+            Timber.d("🎭 Loaded ${genres.size} genres from API: ${genres.map { "${it.id}:${it.name}" }}")
+            genres
+        } catch (e: Exception) {
+            Timber.e(e, "❌ Failed to load genres from API")
+            emptyList()
+        }
+    }
+
+    override suspend fun getGenresByIds(genreIds: List<Int>): List<Genre> {
+        if (genreIds.isEmpty()) {
+            Timber.d("🎭 getGenresByIds: Empty genre IDs provided")
+            return emptyList()
+        }
+        
+        Timber.d("🎭 getGenresByIds: Looking for genres with IDs: $genreIds")
+        val allGenres = getAllGenres()
+        val foundGenres = allGenres.filter { genre -> genreIds.contains(genre.id) }
+        Timber.d("🎭 getGenresByIds: Found ${foundGenres.size} matching genres: ${foundGenres.map { "${it.id}:${it.name}" }}")
+        return foundGenres
     }
 }

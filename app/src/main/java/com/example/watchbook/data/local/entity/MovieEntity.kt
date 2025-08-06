@@ -11,6 +11,7 @@ data class MovieEntity(
     val category: String,
     val title: String,
     val posterPath: String?,
+    val backdropPath: String?,
     val overview: String?,
     val releaseDate: String?,
     val pageOrder: Long = System.currentTimeMillis() // Track insertion order for proper pagination

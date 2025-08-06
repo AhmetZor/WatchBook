@@ -25,4 +25,8 @@ interface MovieRepository {
     suspend fun getMovieCredits(movieId: Int): MovieCredits?
     suspend fun getSimilarMovies(movieId: Int): List<Movie>
     suspend fun getMovieReviews(movieId: Int): List<Review>
+    
+    // Genres
+    suspend fun getAllGenres(): List<Genre>
+    suspend fun getGenresByIds(genreIds: List<Int>): List<Genre>
 }
