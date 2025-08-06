@@ -15,7 +15,7 @@ fun SearchMovieDto.toDomain(isWatched: Boolean = false): Movie {
         backdropPath = backdropPath,
         overview = overview,
         releaseDate = releaseDate,
-        genreIds = genreIds,
+        genreIds = genreIds ?: emptyList(),
         isWatched = isWatched
     )
 }
@@ -28,7 +28,7 @@ fun DiscoverMovieDto.toDomain(isWatched: Boolean = false): Movie {
         backdropPath = backdropPath,
         overview = overview,
         releaseDate = releaseDate,
-        genreIds = genreIds,
+        genreIds = genreIds ?: emptyList(),
         isWatched = isWatched
     )
 }

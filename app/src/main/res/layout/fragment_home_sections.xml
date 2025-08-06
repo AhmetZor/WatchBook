@@ -19,8 +19,8 @@
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/featuredCarousel"
             android:layout_width="match_parent"
-            android:layout_height="300dp"
-            android:layout_marginTop="8dp"
+            android:layout_height="280dp"
+            android:layout_marginTop="6dp"
             android:layout_marginStart="8dp"
             android:layout_marginEnd="8dp"
             android:clipToPadding="false"
@@ -31,7 +31,7 @@
             android:id="@+id/carouselIndicators"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="4dp"
             android:layout_gravity="center_horizontal"
             android:orientation="horizontal"
             android:gravity="center" />
@@ -41,7 +41,7 @@
             android:id="@+id/sectionsRecycler"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="8dp"
+            android:paddingTop="2dp"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="false"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"

@@ -1,13 +1,16 @@
 package com.example.watchbook.ui.home
 
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import com.example.watchbook.databinding.ItemFeaturedMovieBinding
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.example.watchbook.R
@@ -31,9 +34,12 @@ class FeaturedMovieAdapter(
     private var recyclerView: RecyclerView? = null
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FeaturedViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_featured_movie, parent, false)
-        return FeaturedViewHolder(view, onMovieClick, onToggleWatched, isWatchedChecker, ::resolveGenres)
+        val binding = ItemFeaturedMovieBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return FeaturedViewHolder(binding, onMovieClick, onToggleWatched, isWatchedChecker, ::resolveGenres)
     }
 
     override fun onBindViewHolder(holder: FeaturedViewHolder, position: Int) {
@@ -134,24 +140,32 @@ class FeaturedMovieAdapter(
     }
 
     class FeaturedViewHolder(
-        itemView: View,
+        private val binding: ItemFeaturedMovieBinding,
         private val onMovieClick: (Movie) -> Unit,
         private val onToggleWatched: (Movie) -> Unit,
         private val isWatchedChecker: (Int) -> Boolean,
         private val resolveGenres: (List<Int>, (String) -> Unit) -> Unit
-    ) : RecyclerView.ViewHolder(itemView) {
+    ) : RecyclerView.ViewHolder(binding.root) {
 
-        private val poster: ImageView = itemView.findViewById(R.id.featuredPoster)
-        private val title: TextView = itemView.findViewById(R.id.featuredTitle)
-        private val year: TextView = itemView.findViewById(R.id.featuredYear)
-        private val genres: TextView = itemView.findViewById(R.id.featuredGenres)
-        private val stamp: ImageView = itemView.findViewById(R.id.featuredStamp)
+        private val poster: ImageView = binding.featuredPoster
+        private val title: TextView = binding.featuredTitle
+        private val year: TextView = binding.featuredYear
+        private val genres: TextView = binding.featuredGenres
+        private val stamp: ImageView = binding.featuredStamp
         
         private var currentMovie: Movie? = null
         @Suppress("DEPRECATION")
-        private val vibrator = itemView.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = binding.root.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vibratorManager.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            binding.root.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
 
         fun bind(movie: Movie) {
+            // Enable enhanced long press
+            binding.root.isLongClickable = true
             Timber.d("🎬 FeaturedViewHolder: Binding movie: ${movie.title}, genreIds: ${movie.genreIds}")
             
             currentMovie = movie
@@ -182,20 +196,36 @@ class FeaturedMovieAdapter(
             stamp.visibility = if (isWatched) View.VISIBLE else View.GONE
 
             // Set click listeners
-            itemView.setOnClickListener { onMovieClick(movie) }
+            binding.root.setOnClickListener { onMovieClick(movie) }
             
-            // Use long press for stamp toggle (consistent with other adapters)
-            itemView.setOnLongClickListener {
-                // Haptic feedback
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
+            // Enhanced long press for stamp toggle with animation
+            binding.root.setOnLongClickListener {
+                // Much stronger haptic feedback (2x longer)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(100)
+                    vibrator.vibrate(400)
                 }
                 
-                // Add visual feedback for stamp toggle
-                stamp.alpha = 0.5f
+                // Dramatic stamp animation for featured movies
+                stamp.animate()
+                    .scaleX(1.4f)
+                    .scaleY(1.4f)
+                    .alpha(0.2f)
+                    .rotation(15f)
+                    .setDuration(200)
+                    .withEndAction {
+                        stamp.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .alpha(0.75f)
+                            .rotation(0f)
+                            .setDuration(200)
+                            .start()
+                    }
+                    .start()
+                
                 onToggleWatched(movie)
                 true // Consume the event
             }

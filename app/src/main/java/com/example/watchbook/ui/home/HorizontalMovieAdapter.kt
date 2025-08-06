@@ -1,13 +1,16 @@
 package com.example.watchbook.ui.home
 
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import com.example.watchbook.databinding.ItemMovieStampGridBinding
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -36,9 +39,12 @@ class HorizontalMovieAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_movie_stamp_grid, parent, false)
-        return MovieViewHolder(view)
+        val binding = ItemMovieStampGridBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return MovieViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
@@ -47,14 +53,22 @@ class HorizontalMovieAdapter(
         holder.bind(movie)
     }
 
-    inner class MovieViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val poster = view.findViewById<ImageView>(R.id.poster)
-        private val stampOverlay = view.findViewById<ImageView>(R.id.stampOverlay)
-        private val movieTitle = view.findViewById<TextView>(R.id.movieTitle)
+    inner class MovieViewHolder(private val binding: ItemMovieStampGridBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val poster = binding.poster
+        private val stampOverlay = binding.stampOverlay
+        private val movieTitle = binding.movieTitle
         @Suppress("DEPRECATION")
-        private val vibrator = view.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = binding.root.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vibratorManager.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            binding.root.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
 
         fun bind(movie: Movie) {
+            // Enable enhanced long press
+            itemView.isLongClickable = true
             val imageUrl = "https://image.tmdb.org/t/p/w500${movie.posterPath}"
             val movieIsWatched = isWatched(movie.id)
 
@@ -84,21 +98,65 @@ class HorizontalMovieAdapter(
             itemView.setOnClickListener { onClick(movie) }
             
             itemView.setOnLongClickListener {
-                // Haptic feedback
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
+                // Much stronger haptic feedback (2x longer)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(100)
+                    vibrator.vibrate(400)
                 }
 
-                // Add visual loading feedback
-                stampOverlay.alpha = 0.5f // Semi-transparent to show "processing"
+                // Dramatic stamp animation with corrected logic
+                val currentWatchedState = isWatched(movie.id) // Get fresh state
+                val newWatchedState = !currentWatchedState
+                
+                Timber.d("HorizontalMovieAdapter: Long press on ${movie.title} - current: $currentWatchedState, new: $newWatchedState")
+                
+                // Always make stamp visible during animation
+                stampOverlay.visibility = View.VISIBLE
+                
+                stampOverlay.animate()
+                    .scaleX(1.5f)
+                    .scaleY(1.5f)
+                    .alpha(0.9f)
+                    .rotation(15f)
+                    .setDuration(200)
+                    .withEndAction {
+                        stampOverlay.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .alpha(if (newWatchedState) 0.75f else 0f)
+                            .rotation(0f)
+                            .setDuration(200)
+                            .withEndAction {
+                                if (!newWatchedState) {
+                                    stampOverlay.visibility = View.GONE
+                                }
+                            }
+                            .start()
+                    }
+                    .start()
                 
                 // Trigger the database update - visual state will update via observer
                 onToggleWatched(movie)
                 true
             }
+        }
+    }
+    
+    /** Update watched status optimistically for a specific movie */
+    fun updateMovieWatchedStatusOptimistic(movieId: Int, newWatchedState: Boolean) {
+        Timber.d("HorizontalMovieAdapter: Optimistically updating movie $movieId to watched=$newWatchedState")
+        
+        // Find the movie in current list and update the UI
+        val currentList = currentList
+        val position = currentList.indexOfFirst { it.id == movieId }
+        if (position != -1) {
+            // Update just this item
+            notifyItemChanged(position)
+            Timber.d("HorizontalMovieAdapter: Updated item at position $position for movie $movieId")
+        } else {
+            Timber.d("HorizontalMovieAdapter: Movie $movieId not found in current list")
         }
     }
 }

@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import com.example.watchbook.databinding.ItemMovieSectionBinding
 import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
@@ -30,6 +31,14 @@ class MovieSectionAdapter(
             adapter.notifyDataSetChanged()
         }
     }
+    
+    /** Update watched status optimistically for a specific movie across all horizontal adapters */
+    fun updateMovieWatchedStatusOptimistic(movieId: Int, newWatchedState: Boolean) {
+        timber.log.Timber.d("Optimistically updating movie $movieId to watched=$newWatchedState across ${horizontalAdapters.size} horizontal adapters")
+        horizontalAdapters.forEach { adapter ->
+            adapter.updateMovieWatchedStatusOptimistic(movieId, newWatchedState)
+        }
+    }
 
     fun submitSections(newSections: List<MovieSection>) {
         sections.clear()
@@ -48,9 +57,12 @@ class MovieSectionAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SectionViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_movie_section, parent, false)
-        return SectionViewHolder(view)
+        val binding = ItemMovieSectionBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return SectionViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: SectionViewHolder, position: Int) {
@@ -59,9 +71,9 @@ class MovieSectionAdapter(
 
     override fun getItemCount(): Int = sections.size
 
-    inner class SectionViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val sectionTitle = view.findViewById<TextView>(R.id.sectionTitle)
-        private val moviesRecycler = view.findViewById<RecyclerView>(R.id.moviesRecycler)
+    inner class SectionViewHolder(private val binding: ItemMovieSectionBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val sectionTitle = binding.sectionTitle
+        private val moviesRecycler = binding.moviesRecycler
         private val movieAdapter = HorizontalMovieAdapter(onMovieClick, onToggleWatched, isWatched)
 
         init {

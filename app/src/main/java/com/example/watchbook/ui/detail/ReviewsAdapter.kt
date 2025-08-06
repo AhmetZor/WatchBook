@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.watchbook.databinding.ItemReviewBinding
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -18,22 +19,26 @@ class ReviewsAdapter : ListAdapter<Review, ReviewsAdapter.ReviewViewHolder>(Revi
     private val expandedItems = mutableSetOf<String>()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ReviewViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_review, parent, false)
-        return ReviewViewHolder(view)
+        val binding = ItemReviewBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return ReviewViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: ReviewViewHolder, position: Int) {
         holder.bind(getItem(position))
     }
 
-    inner class ReviewViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        private val authorAvatar = itemView.findViewById<ImageView>(R.id.authorAvatar)
-        private val authorName = itemView.findViewById<TextView>(R.id.authorName)
-        private val reviewDate = itemView.findViewById<TextView>(R.id.reviewDate)
-        private val ratingContainer = itemView.findViewById<LinearLayout>(R.id.ratingContainer)
-        private val reviewRating = itemView.findViewById<TextView>(R.id.reviewRating)
-        private val reviewContent = itemView.findViewById<TextView>(R.id.reviewContent)
-        private val readMoreButton = itemView.findViewById<TextView>(R.id.readMoreButton)
+    inner class ReviewViewHolder(private val binding: ItemReviewBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val authorAvatar = binding.authorAvatar
+        private val authorName = binding.authorName
+        private val reviewDate = binding.reviewDate
+        private val ratingContainer = binding.ratingContainer
+        private val reviewRating = binding.reviewRating
+        private val reviewContent = binding.reviewContent
+        private val readMoreButton = binding.readMoreButton
 
         fun bind(review: Review) {
             val isExpanded = expandedItems.contains(review.id)

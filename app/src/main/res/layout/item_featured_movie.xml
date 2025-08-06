@@ -106,11 +106,12 @@
         <!-- Watched Stamp -->
         <ImageView
             android:id="@+id/featuredStamp"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_gravity="top|end"
-            android:layout_margin="16dp"
+            android:layout_width="300dp"
+            android:layout_height="300dp"
+            android:layout_gravity="center"
             android:src="@drawable/ic_stamp_watched"
+            android:scaleType="centerInside"
+            android:alpha="0.75"
             android:visibility="gone"
             android:contentDescription="Watched stamp" />
 

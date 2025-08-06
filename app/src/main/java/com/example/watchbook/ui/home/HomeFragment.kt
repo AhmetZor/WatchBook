@@ -110,10 +110,13 @@ class HomeFragment : Fragment() {
             val currentWatchedState = vm.isMovieWatched(movie.id)
             val newWatchedState = !currentWatchedState
             
-            // Optimistically update UI immediately for better UX in both views
+            // ALWAYS optimistically update featured adapter if movie matches
+            featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
+            
+            // Also update the appropriate main view
             if (vm.isGridView.value) {
-                // Update grid view (featured carousel)
-                featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
+                // Update grid view sections optimistically
+                sectionsAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
             } else {
                 // Update list view
                 listAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)

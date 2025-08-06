@@ -4,7 +4,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.cardview.widget.CardView
+import com.example.watchbook.databinding.ItemMoviePosterBinding
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -18,17 +18,21 @@ class RelatedMoviesAdapter(
 ) : ListAdapter<Movie, RelatedMoviesAdapter.MovieViewHolder>(MovieDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_movie_poster, parent, false)
-        return MovieViewHolder(view)
+        val binding = ItemMoviePosterBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return MovieViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
         holder.bind(getItem(position))
     }
 
-    inner class MovieViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        private val moviePoster = itemView.findViewById<ImageView>(R.id.moviePoster)
-        private val watchedBadge = itemView.findViewById<CardView>(R.id.watchedBadge)
+    inner class MovieViewHolder(private val binding: ItemMoviePosterBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val moviePoster = binding.moviePoster
+        private val watchedBadge = binding.watchedBadge
 
         fun bind(movie: Movie) {
             val movieIsWatched = isWatched(movie.id)
@@ -40,7 +44,7 @@ class RelatedMoviesAdapter(
                 crossfade(true)
             }
             
-            itemView.setOnClickListener {
+            binding.root.setOnClickListener {
                 onMovieClick(movie)
             }
         }

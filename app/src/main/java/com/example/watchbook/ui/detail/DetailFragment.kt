@@ -1,11 +1,14 @@
 package com.example.watchbook.ui.detail
 
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.watchbook.databinding.FragmentDetailBinding
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -31,27 +34,30 @@ import timber.log.Timber
 import java.util.Calendar
 
 @AndroidEntryPoint
-class DetailFragment : Fragment(R.layout.fragment_detail) {
+class DetailFragment : Fragment() {
 
+    private var _binding: FragmentDetailBinding? = null
+    private val binding get() = _binding!!
+    
     private val args: DetailFragmentArgs by navArgs()
     private val viewModel: DetailViewModel by viewModels()
 
-    // UI Components
-    private lateinit var loadingOverlay: FrameLayout
-    private lateinit var youtubePlayerView: YouTubePlayerView
-    private lateinit var backdropImage: ImageView
-    private lateinit var noTrailerOverlay: LinearLayout
-    private lateinit var addToWatchBookButton: TextView
-    private lateinit var movieTitleLogo: ImageView
-    private lateinit var movieTitle: TextView
-    private lateinit var movieOverview: TextView
-    private lateinit var expandOverviewButton: TextView
-    private lateinit var yearButton: MaterialButton
-    private lateinit var genreChips: ChipGroup
-    private lateinit var bottomTabLayout: TabLayout
-    private lateinit var relatedMoviesRecycler: RecyclerView
-    private lateinit var castRecycler: RecyclerView
-    private lateinit var reviewsRecycler: RecyclerView
+    // UI Components accessed via binding
+    private val loadingOverlay get() = binding.loadingOverlay
+    private val youtubePlayerView get() = binding.youtubePlayerView
+    private val backdropImage get() = binding.backdropImage
+    private val noTrailerOverlay get() = binding.noTrailerOverlay
+    private val addToWatchBookButton get() = binding.addToWatchBookButton
+    private val movieTitleLogo get() = binding.movieTitleLogo
+    private val movieTitle get() = binding.movieTitle
+    private val movieOverview get() = binding.movieOverview
+    private val expandOverviewButton get() = binding.expandOverviewButton
+    private val yearButton get() = binding.yearButton
+    private val genreChips get() = binding.genreChips
+    private val bottomTabLayout get() = binding.bottomTabLayout
+    private val relatedMoviesRecycler get() = binding.relatedMoviesRecycler
+    private val castRecycler get() = binding.castRecycler
+    private val reviewsRecycler get() = binding.reviewsRecycler
 
     // YouTube Player
     private var youtubePlayer: YouTubePlayer? = null
@@ -62,39 +68,32 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
     private lateinit var castAdapter: CastAdapter
     private lateinit var reviewsAdapter: ReviewsAdapter
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentDetailBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+    
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
         Timber.d("DetailFragment created for movie ID: ${args.movieId}")
         
-        initViews(view)
         setupAdapters()
         setupListeners()
         observeState()
+        setupYouTubePlayer()
         
         // Load movie details
         viewModel.bind(args.movieId)
     }
+    
 
-    private fun initViews(view: View) {
-        loadingOverlay = view.findViewById(R.id.loadingOverlay)
-        youtubePlayerView = view.findViewById(R.id.youtubePlayerView)
-        backdropImage = view.findViewById(R.id.backdropImage)
-        noTrailerOverlay = view.findViewById(R.id.noTrailerOverlay)
-        addToWatchBookButton = view.findViewById(R.id.addToWatchBookButton)
-        movieTitleLogo = view.findViewById(R.id.movieTitleLogo)
-        movieTitle = view.findViewById(R.id.movieTitle)
-        movieOverview = view.findViewById(R.id.movieOverview)
-        expandOverviewButton = view.findViewById(R.id.expandOverviewButton)
-        yearButton = view.findViewById(R.id.yearButton)
-        genreChips = view.findViewById(R.id.genreChips)
-        bottomTabLayout = view.findViewById(R.id.bottomTabLayout)
-        relatedMoviesRecycler = view.findViewById(R.id.relatedMoviesRecycler)
-        castRecycler = view.findViewById(R.id.castRecycler)
-        reviewsRecycler = view.findViewById(R.id.reviewsRecycler)
-        
-        setupYouTubePlayer()
-    }
+
+
 
     private fun setupAdapters() {
         relatedMoviesAdapter = RelatedMoviesAdapter(
@@ -370,10 +369,14 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        youtubePlayerView.release()
+    override fun onDestroyView() {
+        // Release YouTube player before destroying the view
+        _binding?.youtubePlayerView?.release()
         youtubePlayer = null
         currentVideoId = null
+        
+        // Clean up binding
+        _binding = null
+        super.onDestroyView()
     }
 }

@@ -1,13 +1,16 @@
 package com.example.watchbook.ui.home
 
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import com.example.watchbook.databinding.ItemMovieListBinding
 import androidx.core.view.isVisible
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
@@ -41,9 +44,12 @@ class MovieListAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_movie_list, parent, false)
-        return MovieViewHolder(view)
+        val binding = ItemMovieListBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return MovieViewHolder(binding)
     }
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
@@ -89,15 +95,23 @@ class MovieListAdapter(
         }
     }
 
-    inner class MovieViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val poster = view.findViewById<ImageView>(R.id.poster)
-        private val movieTitle = view.findViewById<TextView>(R.id.movieTitle)
-        private val movieOverview = view.findViewById<TextView>(R.id.movieOverview)
-        private val movieReleaseDate = view.findViewById<TextView>(R.id.movieReleaseDate)
-        private val watchedBadge = view.findViewById<androidx.cardview.widget.CardView>(R.id.watchedBadge)
-        private val vibrator = view.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    inner class MovieViewHolder(private val binding: ItemMovieListBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val poster = binding.poster
+        private val movieTitle = binding.movieTitle
+        private val movieOverview = binding.movieOverview
+        private val movieReleaseDate = binding.movieReleaseDate
+        private val watchedBadge = binding.watchedBadge
+        private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = binding.root.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vibratorManager.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            binding.root.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
 
         fun bind(movie: Movie) {
+            // Enable enhanced long press
+            itemView.isLongClickable = true
             val imageUrl = "https://image.tmdb.org/t/p/w500${movie.posterPath}"
             val movieIsWatched = isWatched(movie.id)
 
@@ -136,16 +150,44 @@ class MovieListAdapter(
             itemView.setOnLongClickListener {
                 timber.log.Timber.d("Long press detected for ${movie.title}")
                 
-                // Haptic feedback
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
+                // Much stronger haptic feedback (2x longer)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(100)
+                    vibrator.vibrate(400)
                 }
                 
-                // Add visual loading feedback
-                watchedBadge.alpha = 0.5f // Semi-transparent to show "processing"
+                // Dramatic badge animation with corrected logic
+                val currentWatchedState = isWatched(movie.id) // Get fresh state
+                val newWatchedState = !currentWatchedState
+                
+                timber.log.Timber.d("MovieListAdapter: Long press on ${movie.title} - current: $currentWatchedState, new: $newWatchedState")
+                
+                // Always make badge visible during animation
+                watchedBadge.visibility = View.VISIBLE
+                
+                watchedBadge.animate()
+                    .scaleX(1.4f)
+                    .scaleY(1.4f)
+                    .alpha(0.9f)
+                    .rotation(10f)
+                    .setDuration(200)
+                    .withEndAction {
+                        watchedBadge.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .alpha(if (newWatchedState) 0.75f else 0f)
+                            .rotation(0f)
+                            .setDuration(200)
+                            .withEndAction {
+                                if (!newWatchedState) {
+                                    watchedBadge.visibility = View.GONE
+                                }
+                            }
+                            .start()
+                    }
+                    .start()
                 
                 // Trigger the database update - visual state will update via observer
                 onToggleWatched(movie)

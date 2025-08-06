@@ -1,10 +1,16 @@
 package com.example.watchbook.ui.search
 
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import com.example.watchbook.databinding.ItemMovieSearchBinding
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -19,9 +25,12 @@ class SearchMoviesAdapter(
 ) : PagingDataAdapter<Movie, SearchMoviesAdapter.MovieViewHolder>(MOVIE_COMPARATOR) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_movie_search, parent, false)
-        return MovieViewHolder(view)
+        val binding = ItemMovieSearchBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return MovieViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
@@ -31,14 +40,16 @@ class SearchMoviesAdapter(
         }
     }
 
-    inner class MovieViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        private val poster: ImageView = itemView.findViewById(R.id.moviePoster)
-        private val title: TextView = itemView.findViewById(R.id.movieTitle)
-        private val overview: TextView = itemView.findViewById(R.id.movieOverview)
-        private val releaseDate: TextView = itemView.findViewById(R.id.movieReleaseDate)
-        private val watchedIndicator: ImageView = itemView.findViewById(R.id.watchedIndicator)
+    inner class MovieViewHolder(private val binding: ItemMovieSearchBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val poster: ImageView = binding.moviePoster
+        private val title: TextView = binding.movieTitle
+        private val overview: TextView = binding.movieOverview
+        private val releaseDate: TextView = binding.movieReleaseDate
+        private val watchedIndicator: ImageView = binding.watchedIndicator
 
         fun bind(movie: Movie) {
+            // Enable enhanced long press
+            poster.isLongClickable = true
             title.text = movie.title
             overview.text = movie.overview ?: "No overview available"
             releaseDate.text = movie.releaseDate?.let { 
@@ -60,9 +71,57 @@ class SearchMoviesAdapter(
             watchedIndicator.setImageResource(R.drawable.ic_stamp_watched)
 
             // Click handlers
-            itemView.setOnClickListener { onMovieClick(movie) }
+            binding.root.setOnClickListener { onMovieClick(movie) }
             watchedIndicator.setOnClickListener { onToggleWatched(movie) }
             poster.setOnLongClickListener { 
+                // Enhanced haptic feedback with VibratorManager
+                val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val vibratorManager = poster.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                    vibratorManager.defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    poster.context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                }
+                
+                // Much stronger haptic feedback (2x longer)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(400)
+                }
+                
+                // Dramatic indicator animation with corrected logic
+                val currentWatchedState = isWatched(movie.id) // Get fresh state
+                val newWatchedState = !currentWatchedState
+                
+                android.util.Log.d("SearchMoviesAdapter", "Long press on ${movie.title} - current: $currentWatchedState, new: $newWatchedState")
+                
+                // Always make indicator visible during animation
+                watchedIndicator.visibility = View.VISIBLE
+                
+                watchedIndicator.animate()
+                    .scaleX(1.5f)
+                    .scaleY(1.5f)
+                    .alpha(0.9f)
+                    .rotation(12f)
+                    .setDuration(200)
+                    .withEndAction {
+                        watchedIndicator.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .alpha(if (newWatchedState) 0.75f else 0f)
+                            .rotation(0f)
+                            .setDuration(200)
+                            .withEndAction {
+                                if (!newWatchedState) {
+                                    watchedIndicator.visibility = View.GONE
+                                }
+                            }
+                            .start()
+                    }
+                    .start()
+                
                 onToggleWatched(movie)
                 true
             }
