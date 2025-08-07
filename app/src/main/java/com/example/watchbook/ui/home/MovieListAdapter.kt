@@ -2,7 +2,6 @@ package com.example.watchbook.ui.home
 
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import androidx.core.view.isVisible
@@ -10,7 +9,6 @@ import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.utils.MovieDiffUtil
-import com.example.watchbook.utils.HapticUtils
 import com.example.watchbook.utils.ImageLoader
 
 class MovieListAdapter(
@@ -86,10 +84,13 @@ class MovieListAdapter(
         private val movieReleaseDate = binding.movieReleaseDate
         private val watchedBadge = binding.watchedIndicator
 
+        fun updateWatchedBadgeOptimistic(newWatchedState: Boolean) {
+            watchedBadge.isVisible = newWatchedState
+            watchedBadge.alpha = 1.0f // Reset alpha after update
+            timber.log.Timber.d("Updated list watched badge: $newWatchedState")
+        }
 
         fun bind(movie: Movie) {
-            // Enable enhanced long press
-            itemView.isLongClickable = true
             val movieIsWatched = isWatched(movie.id)
 
             // Set movie data
@@ -101,65 +102,15 @@ class MovieListAdapter(
                 "Unknown"
             }
 
-            // Show/hide watched badge
+            // Update watched badge
             watchedBadge.isVisible = movieIsWatched
-            watchedBadge.alpha = 1.0f // Reset to full opacity for proper binding
+            watchedBadge.alpha = 1.0f
 
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath, ImageLoader.SIZE_W500)
 
             // Click listeners
             itemView.setOnClickListener { onClick(movie) }
-            itemView.setOnLongClickListener {
-                timber.log.Timber.d("Long press detected for ${movie.title}")
-                
-                // Strong haptic feedback using utility
-                HapticUtils.performStrongVibration(itemView.context)
-                
-                // Dramatic badge animation with corrected logic
-                val currentWatchedState = isWatched(movie.id) // Get fresh state
-                val newWatchedState = !currentWatchedState
-                
-                timber.log.Timber.d("MovieListAdapter: Long press on ${movie.title} - current: $currentWatchedState, new: $newWatchedState")
-                
-                // Always make badge visible during animation
-                watchedBadge.visibility = View.VISIBLE
-                
-                watchedBadge.animate()
-                    .scaleX(1.4f)
-                    .scaleY(1.4f)
-                    .alpha(0.9f)
-                    .rotation(10f)
-                    .setDuration(200)
-                    .withEndAction {
-                        watchedBadge.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .alpha(if (newWatchedState) 0.75f else 0f)
-                            .rotation(0f)
-                            .setDuration(200)
-                            .withEndAction {
-                                if (!newWatchedState) {
-                                    watchedBadge.visibility = View.GONE
-                                }
-                            }
-                            .start()
-                    }
-                    .start()
-                
-                // Trigger the database update - visual state will update via observer
-                onToggleWatched(movie)
-                true // Consume the event
-            }
-        }
-
-        /**
-         * Optimistically update the watched badge visibility
-         */
-        fun updateWatchedBadgeOptimistic(newWatchedState: Boolean) {
-            watchedBadge.isVisible = newWatchedState
-            watchedBadge.alpha = 1.0f // Reset alpha after update
-            timber.log.Timber.d("Updated list watched badge: $newWatchedState")
         }
     }
 }

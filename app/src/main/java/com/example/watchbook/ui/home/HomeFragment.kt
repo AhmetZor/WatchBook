@@ -2,19 +2,13 @@ package com.example.watchbook.ui.home
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
 import android.widget.LinearLayout
-import androidx.core.view.MenuHost
-import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.activity.OnBackPressedCallback
@@ -31,6 +25,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.abs
+import com.example.watchbook.ui.components.FullScreenMovieCardManager
 
 @AndroidEntryPoint
 class HomeFragment : Fragment() {
@@ -46,6 +41,7 @@ class HomeFragment : Fragment() {
     private lateinit var sectionsAdapter: MovieSectionAdapter
     private lateinit var featuredAdapter: FeaturedMovieAdapter
     private lateinit var categoryPagerAdapter: CategoryPagerAdapter
+    private lateinit var fullScreenManager: FullScreenMovieCardManager
     
     // FAB menu state
     private var isFabMenuOpen = false
@@ -65,7 +61,6 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        setupMenu()
         setupAdapters()
         setupFeaturedCarousel()
         setupRecyclerViews()
@@ -120,32 +115,21 @@ class HomeFragment : Fragment() {
             // Ignore any issues during state saving
         }
         
+        // Clean up full-screen manager
+        if (this::fullScreenManager.isInitialized) {
+            fullScreenManager.destroy()
+        }
+        
         sectionsBinding.featuredCarousel.adapter = null
         binding.recycler.adapter = null
         _binding = null
         _sectionsBinding = null
     }
 
-    private fun setupMenu() {
-        val menuHost: MenuHost = requireActivity()
-        menuHost.addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                menuInflater.inflate(R.menu.home_menu, menu)
-            }
-
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                return when (menuItem.itemId) {
-                    R.id.action_toggle_view -> {
-                        vm.toggleViewMode()
-                        true
-                    }
-                    else -> false
-                }
-            }
-        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
-    }
-
     private fun setupAdapters() {
+        // Initialize the full-screen manager
+        fullScreenManager = FullScreenMovieCardManager(requireContext(), binding.mainContentContainer)
+        
         val movieClickHandler = { movie: Movie ->
             Timber.d("Navigating to detail for movie: ${movie.title} (ID: ${movie.id})")
             val action = HomeFragmentDirections.actionHomeToDetail(movie.id)
@@ -196,7 +180,7 @@ class HomeFragment : Fragment() {
             }
         }
         
-        sectionsAdapter = MovieSectionAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker, sectionTitleClickHandler)
+        sectionsAdapter = MovieSectionAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker, sectionTitleClickHandler, fullScreenManager)
         featuredAdapter = FeaturedMovieAdapter(
             movieClickHandler, 
             toggleWatchedHandler, 
@@ -434,29 +418,33 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupClickListeners() {
-        // FAB menu click listeners
-        binding.fabMenu.setOnClickListener { 
-            Timber.d("FAB menu clicked, current state: $isFabMenuOpen")
-            toggleFabMenu() 
+        // FAB menu toggle
+        binding.fabMenu.setOnClickListener {
+            toggleFabMenu()
         }
-        binding.fabProfile.setOnClickListener { 
-            closeFabMenu()
-            findNavController().navigate(R.id.action_home_to_profile)
+
+        // FAB menu items
+        binding.fabProfile.setOnClickListener {
+            toggleFabMenu()
+            val action = HomeFragmentDirections.actionHomeToProfile()
+            findNavController().navigate(action)
         }
-        binding.fabToggleView.setOnClickListener { 
-            closeFabMenu()
+
+        binding.fabToggleView.setOnClickListener {
+            toggleFabMenu()
             vm.toggleViewMode()
         }
-        
-        // Bottom FAB click listeners
-        binding.fabSearch.setOnClickListener { findNavController().navigate(R.id.action_home_to_search) }
-        binding.fabStampbook.setOnClickListener { findNavController().navigate(R.id.action_home_to_stampbook) }
-        
-        // Close FAB menu when tapping outside
-        binding.root.setOnClickListener { 
-            if (isFabMenuOpen) {
-                closeFabMenu()
-            }
+
+        // Search FAB button
+        binding.fabSearch.setOnClickListener {
+            val action = HomeFragmentDirections.actionHomeToSearch()
+            findNavController().navigate(action)
+        }
+
+        // Stampbook FAB button
+        binding.fabStampbook.setOnClickListener {
+            val action = HomeFragmentDirections.actionHomeToStampbook()
+            findNavController().navigate(action)
         }
     }
     

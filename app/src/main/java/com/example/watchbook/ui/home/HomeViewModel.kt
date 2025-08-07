@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.example.watchbook.data.local.entity.WatchState
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.domain.repository.MovieRepository
@@ -94,7 +95,63 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Toggle watched status for stamp collection */
+    /** Enhanced stamp collection system with multiple watch states */
+    fun setMovieWatchState(movie: Movie, watchState: WatchState) {
+        viewModelScope.launch {
+            try {
+                val success = repo.setMovieWatchState(movie.id, watchState)
+                if (success) {
+                    Timber.d("Successfully set ${movie.title} to $watchState")
+                    
+                    // Update local state
+                    val currentWatchedIds = _watchedMovieIds.value.toMutableSet()
+                    when (watchState) {
+                        WatchState.WATCHED -> currentWatchedIds.add(movie.id)
+                        WatchState.WILL_WATCH, WatchState.NOT_INTERESTED -> {
+                            // For now, we'll keep the old behavior where only WATCHED is tracked
+                            // In a full implementation, you might want separate tracking for each state
+                        }
+                        WatchState.NONE -> currentWatchedIds.remove(movie.id)
+                    }
+                    _watchedMovieIds.value = currentWatchedIds
+                } else {
+                    Timber.w("Failed to set ${movie.title} to $watchState")
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Error setting watch state for ${movie.title}")
+            }
+        }
+    }
+
+    /** Handle watch state changes from MovieCardView */
+    fun handleMovieCardWatchStateChange(movie: Movie, watchState: WatchState) {
+        viewModelScope.launch {
+            try {
+                val success = repo.setMovieWatchState(movie.id, watchState)
+                if (success) {
+                    Timber.d("Successfully set ${movie.title} to $watchState via MovieCardView")
+                    
+                    // Update local state
+                    val currentWatchedIds = _watchedMovieIds.value.toMutableSet()
+                    when (watchState) {
+                        WatchState.WATCHED -> currentWatchedIds.add(movie.id)
+                        WatchState.WILL_WATCH, WatchState.NOT_INTERESTED -> {
+                            // For now, we'll keep the old behavior where only WATCHED is tracked
+                            // In a full implementation, you might want separate tracking for each state
+                        }
+                        WatchState.NONE -> currentWatchedIds.remove(movie.id)
+                    }
+                    _watchedMovieIds.value = currentWatchedIds
+                } else {
+                    Timber.w("Failed to set ${movie.title} to $watchState via MovieCardView")
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Error setting watch state for ${movie.title} via MovieCardView")
+            }
+        }
+    }
+    
+    /** Toggle watched status for stamp collection (backward compatibility) */
     fun toggleWatchedStatus(movie: Movie) {
         viewModelScope.launch {
             try {
@@ -120,6 +177,11 @@ class HomeViewModel @Inject constructor(
     /** Check if a movie is watched */
     fun isMovieWatched(movieId: Int): Boolean {
         return _watchedMovieIds.value.contains(movieId)
+    }
+    
+    /** Get watch state for a movie */
+    suspend fun getMovieWatchState(movieId: Int): WatchState {
+        return repo.getMovieWatchState(movieId)
     }
     
     /** Toggle between grid sections and list view */

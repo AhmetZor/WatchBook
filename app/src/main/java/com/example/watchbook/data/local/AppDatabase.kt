@@ -11,7 +11,7 @@ import com.example.watchbook.data.local.entity.WatchedMovieEntity
 
 @Database(
     entities = [MovieEntity::class, RemoteKeys::class, WatchedMovieEntity::class],
-    version = 3, // Bumped version due to new WatchedMovieEntity table
+    version = 4, // Bumped version due to new WatchState enum in WatchedMovieEntity
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

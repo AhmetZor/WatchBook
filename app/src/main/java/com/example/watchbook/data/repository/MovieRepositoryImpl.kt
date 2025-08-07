@@ -8,8 +8,8 @@ import com.example.watchbook.data.local.AppDatabase
 import com.example.watchbook.data.local.dao.MovieDao
 import com.example.watchbook.data.local.dao.WatchedMovieDao
 import com.example.watchbook.data.local.entity.WatchedMovieEntity
+import com.example.watchbook.data.local.entity.WatchState
 import com.example.watchbook.data.mapper.toDomain
-import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.HomeMoviesPagingSource
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.domain.model.*
@@ -42,24 +42,60 @@ class MovieRepositoryImpl @Inject constructor(
         ).flow
     }
 
-    // Stamp Collection System Implementation
+    // Enhanced Stamp Collection System Implementation
     override suspend fun toggleWatchedStatus(movieId: Int): Boolean {
-        val isCurrentlyWatched = watchedMovieDao.isMovieWatched(movieId)
+        val currentState = watchedMovieDao.getMovieWatchState(movieId)
         
-        if (isCurrentlyWatched) {
-            // Remove from watched list
-            watchedMovieDao.removeWatchedMovie(movieId)
-        } else {
-            // Add to watched list
-            watchedMovieDao.insertWatchedMovie(WatchedMovieEntity(movieId))
+        return when (currentState) {
+            WatchState.WATCHED -> {
+                // Remove from watched list
+                watchedMovieDao.removeWatchedMovie(movieId)
+                false
+            }
+            else -> {
+                // Add to watched list
+                watchedMovieDao.insertWatchedMovie(WatchedMovieEntity(movieId, WatchState.WATCHED))
+                true
+            }
         }
-        
-        return !isCurrentlyWatched
+    }
+
+    override suspend fun setMovieWatchState(movieId: Int, watchState: WatchState): Boolean {
+        return try {
+            when (watchState) {
+                WatchState.NONE -> {
+                    watchedMovieDao.removeWatchedMovie(movieId)
+                    false
+                }
+                else -> {
+                    watchedMovieDao.insertWatchedMovie(WatchedMovieEntity(movieId, watchState))
+                    true
+                }
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to set watch state for movie $movieId to $watchState")
+            false
+        }
+    }
+
+    override suspend fun getMovieWatchState(movieId: Int): WatchState {
+        return watchedMovieDao.getMovieWatchState(movieId) ?: WatchState.NONE
+    }
+
+    override fun getMoviesByWatchState(watchState: WatchState): Flow<List<Movie>> {
+        return watchedMovieDao.getMoviesByWatchState(watchState).map { movieEntities ->
+            movieEntities.map { it.toDomain(isWatched = true) }
+        }
+    }
+
+    override fun getMoviesCountByWatchState(watchState: WatchState): Flow<Int> {
+        return watchedMovieDao.getMoviesCountByWatchState(watchState)
     }
 
     override suspend fun getMovieById(movieId: Int): Movie? {
         val movieEntity = movieDao.getMovieById(movieId) ?: return null
-        val isWatched = watchedMovieDao.isMovieWatched(movieId)
+        val watchState = watchedMovieDao.getMovieWatchState(movieId)
+        val isWatched = watchState == WatchState.WATCHED
         return movieEntity.toDomain(isWatched)
     }
 
@@ -115,7 +151,8 @@ class MovieRepositoryImpl @Inject constructor(
     override suspend fun getMovieDetails(movieId: Int): MovieDetails? {
         return try {
             val detailsDto = api.movieDetails(movieId)
-            val isWatched = watchedMovieDao.isMovieWatched(movieId)
+            val watchState = watchedMovieDao.getMovieWatchState(movieId)
+            val isWatched = watchState == WatchState.WATCHED
             detailsDto.toDomain(isWatched)
         } catch (e: Exception) {
             Timber.e(e, "Failed to load movie details for ID: $movieId")

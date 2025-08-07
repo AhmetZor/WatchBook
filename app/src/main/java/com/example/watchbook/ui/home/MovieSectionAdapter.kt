@@ -5,14 +5,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.databinding.ItemMovieSectionBinding
-import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
-import com.example.watchbook.utils.ImageLoader
+import com.example.watchbook.ui.components.FullScreenMovieCardManager
 
 data class MovieSection(
     val category: MovieCategory,
@@ -23,7 +21,8 @@ class MovieSectionAdapter(
     private val onMovieClick: (Movie) -> Unit,
     private val onToggleWatched: (Movie) -> Unit,
     private val isWatched: (Int) -> Boolean,
-    private val onSectionTitleClick: (MovieCategory) -> Unit
+    private val onSectionTitleClick: (MovieCategory) -> Unit,
+    private val fullScreenManager: FullScreenMovieCardManager? = null
 ) : RecyclerView.Adapter<MovieSectionAdapter.SectionViewHolder>() {
 
     private val sections = mutableListOf<MovieSection>()
@@ -79,7 +78,7 @@ class MovieSectionAdapter(
     inner class SectionViewHolder(private val binding: ItemMovieSectionBinding) : RecyclerView.ViewHolder(binding.root) {
         private val sectionTitle = binding.sectionTitle
         private val moviesRecycler = binding.moviesRecycler
-        private val movieAdapter = HorizontalMovieAdapter(onMovieClick, onToggleWatched, isWatched)
+        private val movieAdapter = HorizontalMovieAdapter(onMovieClick, onToggleWatched, isWatched, fullScreenManager)
 
         init {
             // Configure RecyclerView for optimal horizontal scrolling

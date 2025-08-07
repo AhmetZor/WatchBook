@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.utils.MovieDiffUtil
-import com.example.watchbook.utils.HapticUtils
 import com.example.watchbook.utils.ImageLoader
 
 class SearchMoviesAdapter(
@@ -45,8 +44,6 @@ class SearchMoviesAdapter(
         private val watchedIndicator: ImageView = binding.watchedIndicator
 
         fun bind(movie: Movie) {
-            // Enable enhanced long press
-            poster.isLongClickable = true
             title.text = movie.title
             overview.text = movie.overview ?: "No overview available"
             releaseDate.text = movie.releaseDate?.let { 
@@ -65,44 +62,6 @@ class SearchMoviesAdapter(
             // Click handlers
             binding.root.setOnClickListener { onMovieClick(movie) }
             watchedIndicator.setOnClickListener { onToggleWatched(movie) }
-            poster.setOnLongClickListener { 
-                // Strong haptic feedback using utility
-                HapticUtils.performStrongVibration(poster.context)
-                
-                // Dramatic indicator animation with corrected logic
-                val currentWatchedState = isWatched(movie.id) // Get fresh state
-                val newWatchedState = !currentWatchedState
-                
-                android.util.Log.d("SearchMoviesAdapter", "Long press on ${movie.title} - current: $currentWatchedState, new: $newWatchedState")
-                
-                // Always make indicator visible during animation
-                watchedIndicator.visibility = View.VISIBLE
-                
-                watchedIndicator.animate()
-                    .scaleX(1.5f)
-                    .scaleY(1.5f)
-                    .alpha(0.9f)
-                    .rotation(12f)
-                    .setDuration(200)
-                    .withEndAction {
-                        watchedIndicator.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .alpha(if (newWatchedState) 0.75f else 0f)
-                            .rotation(0f)
-                            .setDuration(200)
-                            .withEndAction {
-                                if (!newWatchedState) {
-                                    watchedIndicator.visibility = View.GONE
-                                }
-                            }
-                            .start()
-                    }
-                    .start()
-                
-                onToggleWatched(movie)
-                true
-            }
         }
     }
 

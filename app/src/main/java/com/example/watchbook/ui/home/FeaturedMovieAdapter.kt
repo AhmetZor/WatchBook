@@ -10,7 +10,6 @@ import com.example.watchbook.databinding.ItemFeaturedMovieBinding
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.repository.MovieRepository
-import com.example.watchbook.utils.HapticUtils
 import com.example.watchbook.utils.ImageLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +96,7 @@ class FeaturedMovieAdapter(
                         position < movies.size && 
                         movies[position].id == movieId) {
                         // Optimistically update the stamp visibility
-                        viewHolder.updateStampVisibilityOptimistic(newWatchedState)
+                        viewHolder.updateStampVisibility()
                         return
                     }
                 }
@@ -135,7 +134,7 @@ class FeaturedMovieAdapter(
         }
     }
 
-    class FeaturedViewHolder(
+    inner class FeaturedViewHolder(
         private val binding: ItemFeaturedMovieBinding,
         private val onMovieClick: (Movie) -> Unit,
         private val onToggleWatched: (Movie) -> Unit,
@@ -151,10 +150,16 @@ class FeaturedMovieAdapter(
         
         private var currentMovie: Movie? = null
 
+        fun updateStampVisibility() {
+            currentMovie?.let { movie ->
+                val isWatched = isWatchedChecker(movie.id)
+                stamp.visibility = if (isWatched) View.VISIBLE else View.GONE
+                stamp.alpha = 1.0f // Reset alpha after update
+                Timber.d("🎬 FeaturedViewHolder: Updated stamp visibility for ${movie.title}: $isWatched")
+            }
+        }
 
         fun bind(movie: Movie) {
-            // Enable enhanced long press
-            binding.root.isLongClickable = true
             Timber.d("🎬 FeaturedViewHolder: Binding movie: ${movie.title}, genreIds: ${movie.genreIds}")
             
             currentMovie = movie
@@ -175,63 +180,11 @@ class FeaturedMovieAdapter(
             // Load backdrop image for featured carousel using utility
             ImageLoader.loadBackdropImage(poster, movie.backdropPath, movie.posterPath)
 
-            // Show/hide watched stamp
-            val isWatched = isWatchedChecker(movie.id)
-            stamp.visibility = if (isWatched) View.VISIBLE else View.GONE
+            // Update stamp visibility
+            updateStampVisibility()
 
             // Set click listeners
             binding.root.setOnClickListener { onMovieClick(movie) }
-            
-            // Enhanced long press for stamp toggle with animation
-            binding.root.setOnLongClickListener {
-                // Strong haptic feedback using utility
-                HapticUtils.performStrongVibration(binding.root.context)
-                
-                // Dramatic stamp animation for featured movies
-                stamp.animate()
-                    .scaleX(1.4f)
-                    .scaleY(1.4f)
-                    .alpha(0.2f)
-                    .rotation(15f)
-                    .setDuration(200)
-                    .withEndAction {
-                        stamp.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .alpha(0.75f)
-                            .rotation(0f)
-                            .setDuration(200)
-                            .start()
-                    }
-                    .start()
-                
-                onToggleWatched(movie)
-                true // Consume the event
-            }
-        }
-
-        /**
-         * Update only the stamp visibility without rebinding the entire view
-         */
-        fun updateStampVisibility() {
-            currentMovie?.let { movie ->
-                val isWatched = isWatchedChecker(movie.id)
-                stamp.visibility = if (isWatched) View.VISIBLE else View.GONE
-                stamp.alpha = 1.0f // Reset alpha after update
-                Timber.d("🎬 FeaturedViewHolder: Updated stamp visibility for ${movie.title}: $isWatched")
-            }
-        }
-
-        /**
-         * Optimistically update the stamp visibility with the new state
-         */
-        fun updateStampVisibilityOptimistic(newWatchedState: Boolean) {
-            val previousVisibility = stamp.visibility
-            stamp.visibility = if (newWatchedState) View.VISIBLE else View.GONE
-            stamp.alpha = 1.0f // Reset alpha after update
-            currentMovie?.let { movie ->
-                Timber.d("🎬 FeaturedViewHolder: Optimistically updated stamp for ${movie.title}: $newWatchedState (was ${previousVisibility == View.VISIBLE})")
-            }
         }
     }
 }
