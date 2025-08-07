@@ -43,6 +43,10 @@ class HomeViewModel @Inject constructor(
     // Sections for grid view
     private val _movieSections = MutableStateFlow<List<MovieSection>>(emptyList())
     val movieSections: StateFlow<List<MovieSection>> = _movieSections
+    
+    // Grid scroll position memory for back navigation
+    private var savedGridScrollPosition: Int = 0
+    private var savedGridScrollOffset: Int = 0
 
     /** Movies flow that changes based on selected category - simple and clean like SearchViewModel */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -132,6 +136,24 @@ class HomeViewModel @Inject constructor(
         }
     }
     
+    /** Save grid scroll position before navigating away */
+    fun saveGridScrollPosition(position: Int, offset: Int) {
+        savedGridScrollPosition = position
+        savedGridScrollOffset = offset
+        Timber.d("Saved grid scroll position: $position, offset: $offset")
+    }
+    
+    /** Get saved grid scroll position for restoration */
+    fun getSavedGridScrollPosition(): Pair<Int, Int> {
+        return Pair(savedGridScrollPosition, savedGridScrollOffset)
+    }
+    
+    /** Clear saved scroll position (optional, for cleanup) */
+    fun clearSavedScrollPosition() {
+        savedGridScrollPosition = 0
+        savedGridScrollOffset = 0
+    }
+    
     /** Load movie sections for grid view */
     private fun loadMovieSections() {
         viewModelScope.launch {
@@ -143,7 +165,7 @@ class HomeViewModel @Inject constructor(
                     async {
                         try {
                             Timber.d("Loading movies for category: ${category.displayName}")
-                            val movies = repo.getMoviesForSection(category, limit = 10)
+                            val movies = repo.getMoviesForSection(category, limit = 40)
                             Timber.d("Loaded ${movies.size} movies for ${category.displayName} section")
                             
                             // Log first few movie titles for debugging

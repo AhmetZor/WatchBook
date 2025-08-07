@@ -1,14 +1,18 @@
 package com.example.watchbook.ui.home
 
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.databinding.ItemMovieSectionBinding
 import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
+import com.example.watchbook.utils.ImageLoader
 
 data class MovieSection(
     val category: MovieCategory,
@@ -18,7 +22,8 @@ data class MovieSection(
 class MovieSectionAdapter(
     private val onMovieClick: (Movie) -> Unit,
     private val onToggleWatched: (Movie) -> Unit,
-    private val isWatched: (Int) -> Boolean
+    private val isWatched: (Int) -> Boolean,
+    private val onSectionTitleClick: (MovieCategory) -> Unit
 ) : RecyclerView.Adapter<MovieSectionAdapter.SectionViewHolder>() {
 
     private val sections = mutableListOf<MovieSection>()
@@ -77,7 +82,17 @@ class MovieSectionAdapter(
         private val movieAdapter = HorizontalMovieAdapter(onMovieClick, onToggleWatched, isWatched)
 
         init {
+            // Configure RecyclerView for optimal horizontal scrolling
             moviesRecycler.adapter = movieAdapter
+            
+            // Optimize RecyclerView performance for horizontal scrolling
+            val layoutManager = moviesRecycler.layoutManager as LinearLayoutManager
+            layoutManager.initialPrefetchItemCount = 4 // Preload 4 items ahead
+            
+            // Increase item prefetch distance for smoother scrolling
+            moviesRecycler.setItemViewCacheSize(10) // Keep 10 views in cache
+            moviesRecycler.setHasFixedSize(true) // All items have same size
+            
             // Register this adapter for watched status updates
             horizontalAdapters.add(movieAdapter)
         }
@@ -86,7 +101,42 @@ class MovieSectionAdapter(
             sectionTitle.text = section.category.displayName
             movieAdapter.submitList(section.movies)
             
-            timber.log.Timber.d("Binding section: ${section.category.displayName} with ${section.movies.size} movies")
+            // Implement alternating title alignment pattern based on category
+            // Use category index in the categories list for consistent positioning
+            val allCategories = MovieCategory.getAll()
+            val categoryPosition = allCategories.indexOf(section.category)
+            val isEven = categoryPosition % 2 == 0
+            
+            // Configure title alignment and layout gravity
+            val layoutParams = sectionTitle.layoutParams as LinearLayout.LayoutParams
+            val context = sectionTitle.context
+            val density = context.resources.displayMetrics.density
+            
+            if (isEven) {
+                // Even positions: Right alignment (starting from right)
+                sectionTitle.textAlignment = View.TEXT_ALIGNMENT_TEXT_END
+                layoutParams.gravity = Gravity.END
+                layoutParams.marginStart = (4 * density).toInt()
+                layoutParams.marginEnd = (16 * density).toInt()
+            } else {
+                // Odd positions: Left alignment
+                sectionTitle.textAlignment = View.TEXT_ALIGNMENT_TEXT_START
+                layoutParams.gravity = Gravity.START
+                layoutParams.marginStart = (16 * density).toInt()
+                layoutParams.marginEnd = (4 * density).toInt()
+            }
+            sectionTitle.layoutParams = layoutParams
+            
+            // Note: RecyclerView prefetch settings above will handle smooth scrolling
+            // Images will load on-demand with caching enabled
+            
+            // Make section title clickable to navigate to full list view
+            sectionTitle.setOnClickListener {
+                timber.log.Timber.d("Section title clicked: ${section.category.displayName}")
+                onSectionTitleClick(section.category)
+            }
+            
+            timber.log.Timber.d("Binding section: ${section.category.displayName} with ${section.movies.size} movies at position $categoryPosition (${if (isEven) "right" else "left"} aligned)")
             if (section.movies.isEmpty()) {
                 timber.log.Timber.w("Section ${section.category.displayName} has no movies!")
             }

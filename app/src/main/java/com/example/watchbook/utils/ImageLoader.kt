@@ -1,7 +1,10 @@
 package com.example.watchbook.utils
 
+import android.content.Context
 import android.widget.ImageView
+import coil.ImageLoader as CoilImageLoader
 import coil.load
+import coil.request.ImageRequest
 import com.example.watchbook.R
 
 /**
@@ -34,6 +37,9 @@ object ImageLoader {
             placeholder(R.drawable.placeholder_movie)
             error(R.drawable.placeholder_movie)
             crossfade(300)
+            // Enable memory and disk caching for better performance
+            memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            diskCachePolicy(coil.request.CachePolicy.ENABLED)
         }
     }
     
@@ -51,6 +57,33 @@ object ImageLoader {
             placeholder(R.drawable.placeholder_movie)
             error(R.drawable.placeholder_movie)
             crossfade(300)
+            // Enable memory and disk caching for better performance
+            memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            diskCachePolicy(coil.request.CachePolicy.ENABLED)
+        }
+    }
+    
+    /**
+     * Preloads a list of movie posters into cache for smoother scrolling.
+     * Call this to preload images that will be visible soon.
+     * 
+     * @param context The context to use for image loading
+     * @param posterPaths List of poster paths to preload
+     * @param size The image size to preload (use SIZE_* constants)
+     */
+    fun preloadMoviePosters(context: Context, posterPaths: List<String?>, size: String = SIZE_W342) {
+        val imageLoader = CoilImageLoader(context)
+        
+        posterPaths.forEach { posterPath ->
+            posterPath?.let {
+                val imageUrl = "$TMDB_BASE_URL$size$it"
+                val request = ImageRequest.Builder(context)
+                    .data(imageUrl)
+                    .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                    .build()
+                imageLoader.enqueue(request)
+            }
         }
     }
     

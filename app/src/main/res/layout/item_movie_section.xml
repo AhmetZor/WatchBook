@@ -7,16 +7,15 @@
     android:orientation="vertical"
     android:paddingBottom="4dp">
 
-    <!-- Section Title -->
+    <!-- Section Title (Clickable) -->
     <TextView
         android:id="@+id/sectionTitle"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
+        android:layout_marginEnd="4dp"
         android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
-        android:textSize="28sp"
+        android:layout_marginBottom="-24dp"
+        android:textSize="35sp"
         android:textStyle="bold"
         android:textColor="#FFFFFF"
         android:fontFamily="sans-serif-black"
@@ -24,6 +23,11 @@
         android:shadowDx="2"
         android:shadowDy="2"
         android:shadowRadius="4"
+        android:clickable="true"
+        android:focusable="true"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:padding="8dp"
+        android:translationZ="90dp"
         tools:text="Popular" />
 
     <!-- Horizontal RecyclerView for movies in this section -->
@@ -32,7 +36,7 @@
         android:layout_width="match_parent"
         android:layout_height="210dp"
         android:clipToPadding="false"
-        android:paddingStart="8dp"
+        android:paddingStart="11dp"
         android:paddingEnd="8dp"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         android:orientation="horizontal"

@@ -79,18 +79,32 @@ class MovieRepositoryImpl @Inject constructor(
     
     override suspend fun getMoviesForSection(category: MovieCategory, limit: Int): List<Movie> {
         try {
-            Timber.d("Loading movies for section ${category.displayName}")
+            Timber.d("Loading movies for section ${category.displayName} with limit $limit")
             
-            val response = when (category) {
-                MovieCategory.Popular -> api.popularMovies(page = 1)
-                MovieCategory.NowPlaying -> api.nowPlayingMovies(page = 1)
-                MovieCategory.Upcoming -> api.upcomingMovies(page = 1)
-                MovieCategory.TopRated -> api.topRatedMovies(page = 1)
+            val allMovies = mutableListOf<Movie>()
+            var currentPage = 1
+            
+            // TMDB returns 20 movies per page, so calculate how many pages we need
+            while (allMovies.size < limit && currentPage <= 5) { // Max 5 pages to avoid excessive API calls
+                val response = when (category) {
+                    MovieCategory.Popular -> api.popularMovies(page = currentPage)
+                    MovieCategory.NowPlaying -> api.nowPlayingMovies(page = currentPage)
+                    MovieCategory.Upcoming -> api.upcomingMovies(page = currentPage)
+                    MovieCategory.TopRated -> api.topRatedMovies(page = currentPage)
+                }
+                
+                if (response.results.isEmpty()) break // No more results
+                
+                val pageMovies = response.results.map { movieDto -> movieDto.toDomain() }
+                allMovies.addAll(pageMovies)
+                
+                Timber.d("Loaded ${pageMovies.size} movies from page $currentPage for ${category.displayName}")
+                currentPage++
             }
             
-            val movies = response.results.take(limit).map { movieDto -> movieDto.toDomain() }
-            Timber.d("Loaded ${movies.size} movies for section ${category.displayName}")
-            return movies
+            val finalMovies = allMovies.take(limit)
+            Timber.d("Final result: ${finalMovies.size} movies for section ${category.displayName}")
+            return finalMovies
         } catch (e: Exception) {
             Timber.e(e, "Failed to load movies for section ${category.displayName}")
             return emptyList()

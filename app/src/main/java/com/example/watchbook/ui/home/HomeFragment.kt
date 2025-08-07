@@ -17,6 +17,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import androidx.activity.OnBackPressedCallback
 import androidx.viewpager2.widget.ViewPager2
 import com.example.watchbook.R
 import com.example.watchbook.databinding.FragmentHomeBinding
@@ -72,6 +73,7 @@ class HomeFragment : Fragment() {
         setupTabs()
         setupClickListeners()
         setupScrollListener()
+        setupBackNavigation()
         observeData()
         
         Timber.d("Initial view mode will be set by observer: ${if (vm.isGridView.value) "Sections" else "List"}")
@@ -80,28 +82,42 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         // Save scroll states when fragment is paused (e.g., navigating to detail)
-        if (::categoryPagerAdapter.isInitialized) {
-            savedScrollStates = categoryPagerAdapter.saveScrollStates()
-            Timber.d("Saved scroll states for ${savedScrollStates.size} categories")
+        try {
+            if (this::categoryPagerAdapter.isInitialized) {
+                savedScrollStates = categoryPagerAdapter.saveScrollStates()
+            }
+        } catch (e: Exception) {
+            // Ignore any issues during state saving
         }
     }
     
     override fun onResume() {
         super.onResume()
         // Restore scroll states when fragment is resumed (e.g., coming back from detail)
-        if (::categoryPagerAdapter.isInitialized && savedScrollStates.isNotEmpty()) {
-            view?.post {
+        try {
+            if (this::categoryPagerAdapter.isInitialized && savedScrollStates.isNotEmpty()) {
+                // Restore immediately for any active view holders
                 categoryPagerAdapter.restoreScrollStates(savedScrollStates)
-                Timber.d("Restored scroll states for ${savedScrollStates.size} categories")
+                
+                // Also schedule a delayed restore after potential view creation
+                view?.postDelayed({
+                    categoryPagerAdapter.restoreScrollStates(savedScrollStates)
+                }, 300)
             }
+        } catch (e: Exception) {
+            // Ignore any issues during state restoration
         }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         // Save scroll states before view destruction
-        if (::categoryPagerAdapter.isInitialized) {
-            savedScrollStates = categoryPagerAdapter.saveScrollStates()
+        try {
+            if (this::categoryPagerAdapter.isInitialized) {
+                savedScrollStates = categoryPagerAdapter.saveScrollStates()
+            }
+        } catch (e: Exception) {
+            // Ignore any issues during state saving
         }
         
         sectionsBinding.featuredCarousel.adapter = null
@@ -162,7 +178,25 @@ class HomeFragment : Fragment() {
         val isWatchedChecker = { movieId: Int -> vm.isMovieWatched(movieId) }
 
         listAdapter = MovieListAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker)
-        sectionsAdapter = MovieSectionAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker)
+        
+        val sectionTitleClickHandler = { category: MovieCategory ->
+            // Save current grid scroll position before navigating away
+            saveCurrentGridScrollPosition()
+            
+            // Switch to list view and navigate to the selected category
+            vm.setViewMode(false) // Switch to list view
+            vm.selectCategory(category) // Set the selected category
+            
+            // Navigate ViewPager2 to the selected category
+            val categoryIndex = vm.categories.indexOfFirst { it == category }
+            if (categoryIndex != -1) {
+                binding.categoriesViewPager.setCurrentItem(categoryIndex, true)
+                // Also update the tab selection
+                binding.tabLayout.selectTab(binding.tabLayout.getTabAt(categoryIndex))
+            }
+        }
+        
+        sectionsAdapter = MovieSectionAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker, sectionTitleClickHandler)
         featuredAdapter = FeaturedMovieAdapter(
             movieClickHandler, 
             toggleWatchedHandler, 
@@ -256,7 +290,7 @@ class HomeFragment : Fragment() {
 
     private fun observeData() {
         viewLifecycleOwner.lifecycleScope.launch {
-            vm.isGridView.collectLatest(::updateViewMode)
+            vm.isGridView.collectLatest { isGridView -> updateViewMode(isGridView) }
         }
         
         viewLifecycleOwner.lifecycleScope.launch {
@@ -334,6 +368,9 @@ class HomeFragment : Fragment() {
             // Switching to grid view - sync featured carousel and sections
             sectionsAdapter.refreshAllHorizontalAdapters()
             
+            // Restore saved scroll position
+            restoreGridScrollPosition()
+            
             // Sync featured movies
             val featuredMovies = vm.movieSections.value.find { 
                 it.category == com.example.watchbook.domain.model.MovieCategory.Popular 
@@ -346,6 +383,53 @@ class HomeFragment : Fragment() {
         } else {
             // Switching to list view - refresh the paging adapter
             listAdapter.notifyDataSetChanged()
+        }
+    }
+    
+    private fun saveCurrentGridScrollPosition() {
+        val layoutManager = sectionsBinding.sectionsRecycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+        layoutManager?.let {
+            val position = it.findFirstVisibleItemPosition()
+            val firstVisibleView = it.findViewByPosition(position)
+            val offset = firstVisibleView?.top ?: 0
+            vm.saveGridScrollPosition(position, offset)
+        }
+    }
+    
+    private fun restoreGridScrollPosition() {
+        val (position, offset) = vm.getSavedGridScrollPosition()
+        if (position > 0 || offset != 0) {
+            // Post to ensure the RecyclerView is properly laid out
+            sectionsBinding.sectionsRecycler.post {
+                val layoutManager = sectionsBinding.sectionsRecycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+                layoutManager?.scrollToPositionWithOffset(position, offset)
+                Timber.d("Restored grid scroll position: $position, offset: $offset")
+            }
+        }
+    }
+    
+    private fun setupBackNavigation() {
+        // Handle back press when in list view to return to grid view
+        val backPressedCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                if (!vm.isGridView.value) {
+                    // We're in list view, go back to grid view
+                    vm.setViewMode(true)
+                } else {
+                    // We're in grid view, use default back behavior
+                    isEnabled = false
+                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        }
+        
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backPressedCallback)
+        
+        // Update callback enabled state based on view mode
+        viewLifecycleOwner.lifecycleScope.launch {
+            vm.isGridView.collectLatest { isGridView ->
+                backPressedCallback.isEnabled = !isGridView // Enable when in list view
+            }
         }
     }
 
@@ -498,7 +582,14 @@ class HomeFragment : Fragment() {
                 // Update tab selection
                 binding.tabLayout.selectTab(binding.tabLayout.getTabAt(position))
                 
-                Timber.d("ViewPager page changed to: ${category.displayName}")
+                // Save scroll states whenever page changes
+                try {
+                    savedScrollStates = categoryPagerAdapter.saveScrollStates()
+                } catch (e: Exception) {
+                    // Ignore save errors
+                }
+                
+                Timber.d("ViewPager page changed to: ${category.displayName}, position: $position")
             }
         })
         
