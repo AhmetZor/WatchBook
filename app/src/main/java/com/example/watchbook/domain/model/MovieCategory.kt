@@ -8,5 +8,13 @@ sealed class MovieCategory(val path: String, val displayName: String) {
     
     companion object {
         fun getAll() = listOf(Popular, NowPlaying, Upcoming, TopRated)
+
+        fun fromPath(path: String): MovieCategory = when (path) {
+            Popular.path -> Popular
+            NowPlaying.path -> NowPlaying
+            Upcoming.path -> Upcoming
+            TopRated.path -> TopRated
+            else -> Popular
+        }
     }
 }

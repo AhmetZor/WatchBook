@@ -2,47 +2,63 @@ package com.example.watchbook.data.remote
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
-import com.example.watchbook.data.local.dao.WatchedMovieDao
+import com.example.watchbook.data.local.dao.MovieStatusDao
+import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.data.mapper.toDomain
 import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.api.TmdbApiService
+import com.example.watchbook.data.remote.dto.SearchMovieDto
+import com.example.watchbook.data.remote.dto.DiscoverMovieDto
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.SearchQuery
-import com.example.watchbook.domain.model.WatchedFilter
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
+import java.io.IOException
 
 class SearchMoviesPagingSource(
     private val api: TmdbApiService,
-    private val searchQuery: SearchQuery,
-    private val watchedMovieDao: WatchedMovieDao
+    private val query: SearchQuery,
+    private val movieStatusDao: MovieStatusDao
 ) : PagingSource<Int, Movie>() {
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Movie> {
+        val page = params.key ?: 1
         return try {
-            val page = params.key ?: 1
-            val watchedIds = watchedMovieDao.getWatchedMovieIds().first().toSet()
+            Timber.d("Loading search page: $page for query: ${query.text}")
             
-            Timber.d("Loading search page: $page for query: ${searchQuery.text}")
+            // Fetch watch state IDs sequentially for now (we can optimize this later)
+            val watchedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.WATCHED).first().toSet()
+            val willWatchIds = movieStatusDao.getMovieIdsByWatchState(WatchState.WILL_WATCH).first().toSet()
+            val notInterestedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.NOT_INTERESTED).first().toSet()
             
-            val result = if (searchQuery.isTextSearch()) {
+            val result = if (query.isTextSearch()) {
                 // Text search: Always use discover with proper sorting
-                performTextBasedDiscoverySearch(page, watchedIds)
+                performTextBasedDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds)
             } else {
                 // No text: Pure discovery search with full sorting support  
-                performDiscoverySearch(page, watchedIds)
+                performDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds)
             }
             
             // Apply client-side filtering
-            val filteredMovies = applyClientSideFiltering(result, watchedIds)
+            val filteredMovies = applyClientSideFiltering(result)
+            
+            if (filteredMovies.isEmpty()) {
+                Timber.d("No movies found after filtering for page $page")
+                return LoadResult.Page(
+                    data = emptyList(),
+                    prevKey = if (page == 1) null else page - 1,
+                    nextKey = null // No more pages if no results
+                )
+            }
             
             LoadResult.Page(
                 data = filteredMovies,
                 prevKey = if (page == 1) null else page - 1,
-                nextKey = if (result.isEmpty() || page >= 500) null else page + 1 // TMDB limit
+                nextKey = if (page >= 500) null else page + 1 // TMDB limit
             )
             
         } catch (e: Exception) {
-            Timber.e(e, "Failed to load search page")
+            Timber.e(e, "Failed to load search page $page: ${e.message}")
             LoadResult.Error(e)
         }
     }
@@ -54,22 +70,32 @@ class SearchMoviesPagingSource(
         }
     }
 
-    private suspend fun performTextBasedDiscoverySearch(page: Int, watchedIds: Set<Int>): List<Movie> {
+    private suspend fun performTextBasedDiscoverySearch(
+        page: Int,
+        watchedIds: Set<Int>,
+        willWatchIds: Set<Int>,
+        notInterestedIds: Set<Int>
+    ): List<Movie> {
         return try {
             // First, try the experimental with_text_query parameter on discover
-            performDiscoverySearchWithText(page, watchedIds)
+            performDiscoverySearchWithText(page, watchedIds, willWatchIds, notInterestedIds)
         } catch (e: Exception) {
             Timber.w(e, "with_text_query failed, falling back to search+discover intersection method")
             // Fallback: Get text relevance from search, then apply discover sorting/filtering
-            performSearchDiscoverIntersection(page, watchedIds)
+            performSearchDiscoverIntersection(page, watchedIds, willWatchIds, notInterestedIds)
         }
     }
     
-    private suspend fun performDiscoverySearchWithText(page: Int, watchedIds: Set<Int>): List<Movie> {
-        val filters = searchQuery.filters
+    private suspend fun performDiscoverySearchWithText(
+        page: Int,
+        watchedIds: Set<Int>,
+        willWatchIds: Set<Int>,
+        notInterestedIds: Set<Int>
+    ): List<Movie> {
+        val filters = query.filters
         val response = api.discoverMovies(
             page = page,
-            sortBy = searchQuery.sorting.toTmdbSortBy(),
+            sortBy = query.sorting.toTmdbSortBy(),
             includeAdult = filters.includeAdult,
             withGenres = filters.toTmdbGenreString(),
             withOriginCountry = filters.toTmdbCountriesString(),
@@ -81,12 +107,25 @@ class SearchMoviesPagingSource(
             withRuntimeLte = filters.lengthRange?.last,
             withWatchProviders = filters.toTmdbWatchProvidersString(),
             watchRegion = "US",
-            withTextQuery = searchQuery.text // Experimental parameter
+            withTextQuery = query.text // Experimental parameter
         )
-        return response.results.map { it.toDomain(isWatched = watchedIds.contains(it.id)) }
+        return response.results.map { dto ->
+            val watchState = when (dto.id) {
+                in watchedIds -> WatchState.WATCHED
+                in willWatchIds -> WatchState.WILL_WATCH
+                in notInterestedIds -> WatchState.NOT_INTERESTED
+                else -> WatchState.NONE
+            }
+            dto.toDomain(isWatched = (watchState == WatchState.WATCHED)).copy(watchState = watchState)
+        }
     }
     
-    private suspend fun performSearchDiscoverIntersection(page: Int, watchedIds: Set<Int>): List<Movie> {
+    private suspend fun performSearchDiscoverIntersection(
+        page: Int,
+        watchedIds: Set<Int>,
+        willWatchIds: Set<Int>,
+        notInterestedIds: Set<Int>
+    ): List<Movie> {
         // Get relevant movie IDs from text search
         val relevantMovieIds = mutableSetOf<Int>()
         
@@ -94,10 +133,10 @@ class SearchMoviesPagingSource(
         for (searchPage in 1..2) {
             try {
                 val searchResponse = api.searchMovies(
-                    query = searchQuery.text!!,
+                    query = query.text!!,
                     page = searchPage,
-                    includeAdult = searchQuery.filters.includeAdult,
-                    region = searchQuery.filters.countries.firstOrNull()?.code
+                    includeAdult = query.filters.includeAdult,
+                    region = query.filters.countries.firstOrNull()?.code
                 )
                 relevantMovieIds.addAll(searchResponse.results.map { it.id })
                 
@@ -109,7 +148,7 @@ class SearchMoviesPagingSource(
         }
         
         // Get discover results with proper sorting and filtering
-        val discoverResults = performDiscoverySearch(page, watchedIds)
+        val discoverResults = performDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds)
         
         // Filter to only include movies that appeared in search results
         return discoverResults.filter { movie ->
@@ -119,10 +158,12 @@ class SearchMoviesPagingSource(
 
     private suspend fun performDiscoverySearch(
         page: Int, 
-        watchedIds: Set<Int>
+        watchedIds: Set<Int>,
+        willWatchIds: Set<Int>,
+        notInterestedIds: Set<Int>
     ): List<Movie> {
-        val filters = searchQuery.filters
-        val sorting = searchQuery.sorting // Always respect user's sorting choice
+        val filters = query.filters
+        val sorting = query.sorting // Always respect user's sorting choice
         
         val response = api.discoverMovies(
             page = page,
@@ -139,25 +180,59 @@ class SearchMoviesPagingSource(
             withWatchProviders = filters.toTmdbWatchProvidersString(),
             watchRegion = "US"
         )
-        return response.results.map { it.toDomain(isWatched = watchedIds.contains(it.id)) }
+        return response.results.map { dto ->
+            val watchState = when (dto.id) {
+                in watchedIds -> WatchState.WATCHED
+                in willWatchIds -> WatchState.WILL_WATCH
+                in notInterestedIds -> WatchState.NOT_INTERESTED
+                else -> WatchState.NONE
+            }
+            dto.toDomain(isWatched = (watchState == WatchState.WATCHED)).copy(watchState = watchState)
+        }
     }
 
-    private suspend fun applyClientSideFiltering(movies: List<Movie>, watchedIds: Set<Int>): List<Movie> {
-        var filteredMovies = movies
-        
-        // Filter watched movies if needed
-        if (searchQuery.filters.watchedFilter != WatchedFilter.ALL_MOVIES) {
-            filteredMovies = filteredMovies.filterWatched(searchQuery.filters.watchedFilter, watchedIds)
+    private suspend fun applyClientSideFiltering(movies: List<Movie>): List<Movie> {
+        val selectedStatuses = query.filters.selectedMovieStatuses
+
+        // If no statuses are selected (empty set), show all movies (no filtering)
+        if (selectedStatuses.isEmpty()) {
+            Timber.d("No movie status filters selected, showing all movies")
+            return movies
         }
+        
+        // If all statuses are selected, no filtering needed
+        if (selectedStatuses.size >= com.example.watchbook.domain.model.MovieStatus.values().size) {
+            Timber.d("All movie statuses selected, showing all movies")
+            return movies
+        }
+
+        Timber.d("Filtering movies by selected statuses: $selectedStatuses")
+        
+        // Use the watch states that were already fetched and applied to the movies
+        // No need to make additional database calls since we already have the watch states
+        val filteredMovies = movies.filter { movie ->
+            // Map WatchState to MovieStatus for filtering
+            val movieStatus = when (movie.watchState) {
+                com.example.watchbook.data.local.entity.WatchState.WATCHED -> com.example.watchbook.domain.model.MovieStatus.WATCHED
+                com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> com.example.watchbook.domain.model.MovieStatus.WILL_WATCH
+                com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> com.example.watchbook.domain.model.MovieStatus.NOT_INTERESTED
+                com.example.watchbook.data.local.entity.WatchState.NONE -> com.example.watchbook.domain.model.MovieStatus.NOT_MARKED
+            }
+            
+            // Keep the movie if its status matches any of the selected statuses
+            selectedStatuses.contains(movieStatus)
+        }
+        
+        Timber.d("Filtered ${movies.size} movies down to ${filteredMovies.size} movies")
         
         // Runtime filtering is now handled by TMDB API parameters in discovery mode
         // For text search, runtime filtering would require additional API calls per movie
         
         // Apply client-side sorting if needed (e.g., by length)
-        if (searchQuery.sorting.requiresClientSideSorting()) {
+        if (query.sorting.requiresClientSideSorting()) {
             // This would require additional API calls for movie details
             // For now, we'll keep the TMDB ordering
-            Timber.d("Client-side sorting by ${searchQuery.sorting.criteria} not yet implemented")
+            Timber.d("Client-side sorting by ${query.sorting.criteria} not yet implemented")
         }
         
         return filteredMovies

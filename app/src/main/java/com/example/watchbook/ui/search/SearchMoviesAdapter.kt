@@ -1,6 +1,5 @@
 package com.example.watchbook.ui.search
 
-
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,15 +8,14 @@ import android.widget.TextView
 import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.utils.MovieDiffUtil
 import com.example.watchbook.utils.ImageLoader
+import com.example.watchbook.data.local.entity.WatchState
 
 class SearchMoviesAdapter(
     private val onMovieClick: (Movie) -> Unit,
-    private val onToggleWatched: (Movie) -> Unit,
-    private val isWatched: (Int) -> Boolean
+    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null
 ) : PagingDataAdapter<Movie, SearchMoviesAdapter.MovieViewHolder>(MovieDiffUtil) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
@@ -54,16 +52,37 @@ class SearchMoviesAdapter(
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath)
 
-            // Update watched indicator
-            val watched = isWatched(movie.id)
-            watchedIndicator.visibility = if (watched) View.VISIBLE else View.GONE
-            watchedIndicator.setImageResource(R.drawable.ic_stamp_watched)
+            // Update watched indicator based on movie status
+            updateWatchedIndicator(movie)
 
             // Click handlers
             binding.root.setOnClickListener { onMovieClick(movie) }
-            watchedIndicator.setOnClickListener { onToggleWatched(movie) }
+            
+            // Handle watched indicator click
+            watchedIndicator.setOnClickListener {
+                onWatchStateChanged?.invoke(movie, WatchState.WATCHED)
+            }
+        }
+
+        private fun updateWatchedIndicator(movie: Movie) {
+            // Update watched indicator based on watch state
+            when (movie.watchState) {
+                WatchState.WATCHED -> {
+                    watchedIndicator.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
+                    watchedIndicator.visibility = View.VISIBLE
+                }
+                WatchState.WILL_WATCH -> {
+                    watchedIndicator.setImageResource(com.example.watchbook.R.drawable.ic_stamp_willwatch)
+                    watchedIndicator.visibility = View.VISIBLE
+                }
+                WatchState.NOT_INTERESTED -> {
+                    watchedIndicator.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                    watchedIndicator.visibility = View.VISIBLE
+                }
+                WatchState.NONE -> {
+                    watchedIndicator.visibility = View.GONE
+                }
+            }
         }
     }
-
-
 }

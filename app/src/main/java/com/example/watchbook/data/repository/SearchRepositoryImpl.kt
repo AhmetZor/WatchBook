@@ -1,8 +1,7 @@
 package com.example.watchbook.data.repository
 
 import androidx.paging.*
-import com.example.watchbook.data.local.AppDatabase
-import com.example.watchbook.data.local.dao.WatchedMovieDao
+import com.example.watchbook.data.local.dao.MovieStatusDao
 import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.data.remote.SearchMoviesPagingSource
@@ -18,8 +17,7 @@ import javax.inject.Singleton
 @Singleton
 class SearchRepositoryImpl @Inject constructor(
     private val api: TmdbApiService,
-    private val watchedMovieDao: WatchedMovieDao,
-    private val db: AppDatabase
+    private val movieStatusDao: MovieStatusDao
 ) : SearchRepository {
 
     override fun searchMovies(query: SearchQuery): Flow<PagingData<Movie>> {
@@ -29,7 +27,7 @@ class SearchRepositoryImpl @Inject constructor(
                 prefetchDistance = 5,
                 initialLoadSize = 20
             ),
-            pagingSourceFactory = { SearchMoviesPagingSource(api, query, watchedMovieDao) }
+            pagingSourceFactory = { SearchMoviesPagingSource(api, query, movieStatusDao) }
         ).flow
     }
 
@@ -61,7 +59,7 @@ class SearchRepositoryImpl @Inject constructor(
 
     override suspend fun searchMoviesOnce(query: SearchQuery, page: Int): SearchResult {
         return try {
-            val watchedIds = watchedMovieDao.getWatchedMovieIds().first().toSet()
+            val watchedIds = movieStatusDao.getWatchedMovieIds().first().toSet()
             
             val result = if (query.isTextSearch()) {
                 // Text search: Get relevant movie IDs, then use discover with sorting
@@ -72,7 +70,7 @@ class SearchRepositoryImpl @Inject constructor(
             }
             
             // Apply client-side filters if needed
-            applyClientSideFiltering(result, query.filters, watchedIds)
+            applyClientSideFiltering(result, query.filters) // Removed watchedIds from call
             
         } catch (e: Exception) {
             Timber.e(e, "Search failed for query: $query")
@@ -192,22 +190,55 @@ class SearchRepositoryImpl @Inject constructor(
 
     private suspend fun applyClientSideFiltering(
         result: SearchResult,
-        filters: SearchFilters,
-        watchedIds: Set<Int>
+        filters: SearchFilters
     ): SearchResult {
-        var filteredMovies = result.movies
-        
-        // Filter watched movies if needed
-        if (filters.watchedFilter != WatchedFilter.ALL_MOVIES) {
-            filteredMovies = filteredMovies.filterWatched(filters.watchedFilter, watchedIds)
+        val selectedStatuses = filters.selectedMovieStatuses
+
+        // If no statuses are selected (empty set), show all movies (no filtering)
+        if (selectedStatuses.isEmpty()) {
+            Timber.d("No movie status filters selected, showing all movies")
+            return result
         }
+        
+        // If all statuses are selected, no filtering needed
+        if (selectedStatuses.size >= MovieStatus.values().size) {
+            Timber.d("All movie statuses selected, showing all movies")
+            return result
+        }
+
+        Timber.d("Filtering movies by selected statuses: $selectedStatuses")
+        
+        // Apply filtering using a for loop to handle suspend calls
+        val filteredMovies = mutableListOf<Movie>()
+        for (movie in result.movies) {
+            // Get the actual watch state for this movie
+            val watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.data.local.entity.WatchState.NONE
+            
+            // Map WatchState to MovieStatus for filtering
+            val movieStatus = when (watchState) {
+                com.example.watchbook.data.local.entity.WatchState.WATCHED -> MovieStatus.WATCHED
+                com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> MovieStatus.WILL_WATCH
+                com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> MovieStatus.NOT_INTERESTED
+                com.example.watchbook.data.local.entity.WatchState.NONE -> MovieStatus.NOT_MARKED
+            }
+            
+            // Keep the movie if its status matches any of the selected statuses
+            if (selectedStatuses.contains(movieStatus)) {
+                filteredMovies.add(movie)
+            }
+        }
+        
+        Timber.d("Filtered ${result.movies.size} movies down to ${filteredMovies.size} movies")
         
         // Runtime filtering is now handled by TMDB API parameters in discovery mode
         // No need for additional client-side runtime filtering
         
+        val enriched = filteredMovies.map { movie ->
+            movie.copy(watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.data.local.entity.WatchState.NONE)
+        }
         return result.copy(
-            movies = filteredMovies,
-            totalResults = filteredMovies.size
+            movies = enriched,
+            totalResults = enriched.size // Recalculate based on filtered list
         )
     }
 

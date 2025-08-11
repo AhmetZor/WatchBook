@@ -3,6 +3,7 @@ package com.example.watchbook.di
 import android.content.Context
 import androidx.room.Room
 import com.example.watchbook.data.local.AppDatabase
+import com.example.watchbook.data.local.dao.MovieStatusDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,17 +22,9 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "watchbook_database"
-        )
-        .fallbackToDestructiveMigration() // Allow schema changes during development
-        .build()
+        ).build()
     }
 
     @Provides
-    fun provideMovieDao(database: AppDatabase) = database.movieDao()
-
-    @Provides
-    fun provideRemoteKeysDao(database: AppDatabase) = database.remoteKeysDao()
-    
-    @Provides
-    fun provideWatchedMovieDao(database: AppDatabase) = database.watchedMovieDao()
+    fun provideMovieStatusDao(database: AppDatabase) = database.movieStatusDao()
 }

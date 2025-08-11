@@ -4,18 +4,18 @@ package com.example.watchbook.data.repository
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
-import com.example.watchbook.data.local.AppDatabase
-import com.example.watchbook.data.local.dao.MovieDao
-import com.example.watchbook.data.local.dao.WatchedMovieDao
-import com.example.watchbook.data.local.entity.WatchedMovieEntity
+import com.example.watchbook.data.local.dao.MovieStatusDao
+import com.example.watchbook.data.local.entity.MovieStatusEntity
 import com.example.watchbook.data.local.entity.WatchState
-import com.example.watchbook.data.mapper.toDomain
+import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.HomeMoviesPagingSource
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.MovieRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,38 +23,43 @@ import javax.inject.Singleton
 @Singleton
 class MovieRepositoryImpl @Inject constructor(
     private val api: TmdbApiService,
-    private val db: AppDatabase,
-    private val movieDao: MovieDao,
-    private val watchedMovieDao: WatchedMovieDao
+    private val movieStatusDao: MovieStatusDao
 ) : MovieRepository {
 
-    // Cache for genres to avoid repeated API calls
-    private var genresCache: List<Genre>? = null
+    // Refresh trigger for watch state collections
+    private val _refreshTrigger = MutableStateFlow(0L)
+    
+    // Cache for movie sections to avoid repeated API calls
+    private val movieSectionCache = mutableMapOf<MovieCategory, List<Movie>>()
 
     override fun pagedMovies(category: MovieCategory): Flow<PagingData<Movie>> {
+        // Create a fresh Pager instance each time to ensure complete isolation
         return Pager(
             config = PagingConfig(
                 pageSize = 20,
                 prefetchDistance = 5,
                 initialLoadSize = 20
             ),
-            pagingSourceFactory = { HomeMoviesPagingSource(api, category, watchedMovieDao) }
+            pagingSourceFactory = { 
+                // Create a completely new PagingSource instance each time
+                HomeMoviesPagingSource(api, category, movieStatusDao) 
+            }
         ).flow
     }
 
     // Enhanced Stamp Collection System Implementation
     override suspend fun toggleWatchedStatus(movieId: Int): Boolean {
-        val currentState = watchedMovieDao.getMovieWatchState(movieId)
+        val currentState = movieStatusDao.getMovieWatchState(movieId)
         
         return when (currentState) {
             WatchState.WATCHED -> {
                 // Remove from watched list
-                watchedMovieDao.removeWatchedMovie(movieId)
+                movieStatusDao.removeWatchedMovie(movieId)
                 false
             }
             else -> {
                 // Add to watched list
-                watchedMovieDao.insertWatchedMovie(WatchedMovieEntity(movieId, WatchState.WATCHED))
+                movieStatusDao.insertWatchedMovie(MovieStatusEntity(movieId, WatchState.WATCHED))
                 true
             }
         }
@@ -62,55 +67,122 @@ class MovieRepositoryImpl @Inject constructor(
 
     override suspend fun setMovieWatchState(movieId: Int, watchState: WatchState): Boolean {
         return try {
-            when (watchState) {
+            Timber.d("Repository: Setting watch state for movie $movieId to $watchState")
+            val result = when (watchState) {
                 WatchState.NONE -> {
-                    watchedMovieDao.removeWatchedMovie(movieId)
+                    Timber.d("Repository: Removing movie $movieId from watched list")
+                    movieStatusDao.removeWatchedMovie(movieId)
+                    Timber.d("Repository: Successfully removed movie $movieId from watched list")
                     false
                 }
                 else -> {
-                    watchedMovieDao.insertWatchedMovie(WatchedMovieEntity(movieId, watchState))
+                    Timber.d("Repository: Adding movie $movieId to watched list with state $watchState")
+                    val entity = MovieStatusEntity(movieId, watchState)
+                    Timber.d("Repository: Created entity: $entity")
+                    movieStatusDao.insertWatchedMovie(entity)
+                    Timber.d("Repository: Successfully inserted movie $movieId with state $watchState")
                     true
                 }
             }
+            
+            // Trigger refresh of watch state collections
+            if (result) {
+                _refreshTrigger.value = System.currentTimeMillis()
+                Timber.d("Repository: Triggered refresh of watch state collections")
+            }
+            
+            result
         } catch (e: Exception) {
-            Timber.e(e, "Failed to set watch state for movie $movieId to $watchState")
+            Timber.e(e, "Repository: Failed to set watch state for movie $movieId to $watchState")
             false
         }
     }
 
     override suspend fun getMovieWatchState(movieId: Int): WatchState {
-        return watchedMovieDao.getMovieWatchState(movieId) ?: WatchState.NONE
+        return movieStatusDao.getMovieWatchState(movieId) ?: WatchState.NONE
     }
 
     override fun getMoviesByWatchState(watchState: WatchState): Flow<List<Movie>> {
-        return watchedMovieDao.getMoviesByWatchState(watchState).map { movieEntities ->
-            movieEntities.map { it.toDomain(isWatched = true) }
+        return combine(
+            movieStatusDao.getMovieIdsByWatchState(watchState),
+            _refreshTrigger
+        ) { movieIds, _ ->
+            Timber.d("getMoviesByWatchState: Found ${movieIds.size} movies with state $watchState (refresh triggered)")
+            if (movieIds.isEmpty()) {
+                emptyList()
+            } else {
+                try {
+                    // Try to get movies from popular movies first (most likely to have the watched movies)
+                    val popularMovies = getMoviesForSection(MovieCategory.Popular, 100)
+                    val nowPlayingMovies = getMoviesForSection(MovieCategory.NowPlaying, 100)
+                    val topRatedMovies = getMoviesForSection(MovieCategory.TopRated, 100)
+                    
+                    // Combine all movies and filter by the requested watch state
+                    val allMovies = popularMovies + nowPlayingMovies + topRatedMovies
+                    
+                    // Use distinctBy to remove duplicates based on movie ID
+                    val uniqueMovies = allMovies.distinctBy { it.id }
+                    Timber.d("Combined ${allMovies.size} movies, found ${uniqueMovies.size} unique movies")
+                    
+                    val moviesWithWatchState = uniqueMovies.filter { movie ->
+                        movieIds.contains(movie.id)
+                    }.map { movie ->
+                        // Get the actual current watch state from the database for this specific movie
+                        val actualWatchState = movieStatusDao.getMovieWatchState(movie.id) ?: WatchState.NONE
+                        Timber.d("Repository: Movie ${movie.title} (ID: ${movie.id}) - requested state: $watchState, actual state: $actualWatchState")
+                        movie.copy(
+                            isWatched = (actualWatchState == WatchState.WATCHED),
+                            watchState = actualWatchState
+                        )
+                    }
+                    
+                    Timber.d("Found ${moviesWithWatchState.size} movies with watch state $watchState from cached data")
+                    moviesWithWatchState
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to fetch movies for watch state $watchState")
+                    emptyList()
+                }
+            }
         }
     }
 
     override fun getMoviesCountByWatchState(watchState: WatchState): Flow<Int> {
-        return watchedMovieDao.getMoviesCountByWatchState(watchState)
+        return movieStatusDao.getMoviesCountByWatchState(watchState)
+    }
+    
+    override fun getMovieIdsByWatchState(watchState: WatchState): Flow<List<Int>> {
+        return movieStatusDao.getMovieIdsByWatchState(watchState)
+    }
+    
+    /**
+     * Force refresh of watch state collections
+     * This ensures that getMoviesByWatchState flows emit new data immediately
+     */
+    override fun refreshWatchStateCollections() {
+        _refreshTrigger.value = System.currentTimeMillis()
+        Timber.d("Repository: Manually triggered refresh of watch state collections")
     }
 
     override suspend fun getMovieById(movieId: Int): Movie? {
-        val movieEntity = movieDao.getMovieById(movieId) ?: return null
-        val watchState = watchedMovieDao.getMovieWatchState(movieId)
-        val isWatched = watchState == WatchState.WATCHED
-        return movieEntity.toDomain(isWatched)
+        // This method can't work without MovieDao, so we'll return null for now
+        // In a real implementation, you'd either fetch from API or store movies locally
+        Timber.w("getMovieById not implemented - MovieDao was removed")
+        return null
     }
 
     override fun getWatchedMovies(): Flow<List<Movie>> {
-        return watchedMovieDao.getWatchedMoviesWithDetails().map { movieEntities ->
-            movieEntities.map { it.toDomain(isWatched = true) }
-        }
+        // Delegate to the unified method to avoid code duplication
+        return getMoviesByWatchState(WatchState.WATCHED)
     }
 
     override fun getWatchedMoviesCount(): Flow<Int> {
-        return watchedMovieDao.getWatchedMoviesCount()
+        // Delegate to the unified method to avoid code duplication
+        return getMoviesCountByWatchState(WatchState.WATCHED)
     }
     
     override fun getWatchedMovieIds(): Flow<List<Int>> {
-        return watchedMovieDao.getWatchedMovieIds()
+        // Delegate to the unified method to avoid code duplication
+        return getMovieIdsByWatchState(WatchState.WATCHED)
     }
     
     override suspend fun getMoviesForSection(category: MovieCategory, limit: Int): List<Movie> {
@@ -151,9 +223,9 @@ class MovieRepositoryImpl @Inject constructor(
     override suspend fun getMovieDetails(movieId: Int): MovieDetails? {
         return try {
             val detailsDto = api.movieDetails(movieId)
-            val watchState = watchedMovieDao.getMovieWatchState(movieId)
+            val watchState = movieStatusDao.getMovieWatchState(movieId) ?: WatchState.NONE
             val isWatched = watchState == WatchState.WATCHED
-            detailsDto.toDomain(isWatched)
+            detailsDto.toDomain(isWatched, watchState)
         } catch (e: Exception) {
             Timber.e(e, "Failed to load movie details for ID: $movieId")
             null
@@ -211,18 +283,24 @@ class MovieRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getAllGenres(): List<Genre> {
-        // Return cached genres if available
-        genresCache?.let { 
-            Timber.d("🎭 Returning ${it.size} cached genres")
-            return it 
-        }
-        
+        // 1) Try in-memory cache
+        // genresCache?.let { return it } // Removed genresCache
+
+        // 2) Try DB cache
+        // val dbGenres = try { genreDao.getAll() } catch (_: Exception) { emptyList() }
+        // if (dbGenres.isNotEmpty()) {
+        //     val domain = dbGenres.map { Genre(it.id, it.name) }
+        //     genresCache = domain
+        //     return domain
+        // }
+
+        // 3) Fallback to API and persist
         return try {
-            Timber.d("🎭 Loading genres from API...")
             val genresResponse = api.movieGenres()
             val genres = genresResponse.toDomain()
-            genresCache = genres // Cache the result
-            Timber.d("🎭 Loaded ${genres.size} genres from API: ${genres.map { "${it.id}:${it.name}" }}")
+            // genresCache = genres // Removed genresCache
+            // persist
+            // try { genreDao.upsertAll(genres.map { GenreEntity(it.id, it.name) }) } catch (_: Exception) {}
             genres
         } catch (e: Exception) {
             Timber.e(e, "❌ Failed to load genres from API")

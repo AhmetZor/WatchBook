@@ -2,9 +2,10 @@ package com.example.watchbook.data.mapper
 
 import com.example.watchbook.data.remote.dto.*
 import com.example.watchbook.domain.model.*
+import com.example.watchbook.data.local.entity.WatchState
 
 // MovieDetails Mapping
-fun MovieDetailsDto.toDomain(isWatched: Boolean = false): MovieDetails {
+fun MovieDetailsDto.toDomain(isWatched: Boolean = false, watchState: WatchState = WatchState.NONE): MovieDetails {
     return MovieDetails(
         id = id,
         title = title,
@@ -27,7 +28,8 @@ fun MovieDetailsDto.toDomain(isWatched: Boolean = false): MovieDetails {
         homepage = homepage,
         imdbId = imdbId,
         productionCompanies = productionCompanies.map { it.toDomain() },
-        isWatched = isWatched
+        isWatched = isWatched,
+        watchState = watchState
     )
 }
 

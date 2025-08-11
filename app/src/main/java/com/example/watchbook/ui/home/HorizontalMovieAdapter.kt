@@ -1,8 +1,10 @@
 package com.example.watchbook.ui.home
 
+import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ListAdapter
@@ -21,9 +23,9 @@ import timber.log.Timber
 
 class HorizontalMovieAdapter(
     private val onClick: (Movie) -> Unit,
-    private val onToggleWatched: (Movie) -> Unit,
-    private val isWatched: (Int) -> Boolean,
-    private val fullScreenManager: FullScreenMovieCardManager? = null
+    private val fullScreenManager: FullScreenMovieCardManager? = null,
+    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null,
+    private val getWatchState: (Int) -> WatchState
 ) : ListAdapter<Movie, HorizontalMovieAdapter.MovieViewHolder>(MovieDiffUtil) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
@@ -41,10 +43,14 @@ class HorizontalMovieAdapter(
         holder.bind(movie)
     }
 
+    override fun onBindViewHolder(holder: MovieViewHolder, position: Int, payloads: MutableList<Any>) {
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
     inner class MovieViewHolder(private val binding: ItemMovieStampGridBinding) : RecyclerView.ViewHolder(binding.root) {
         private val poster = binding.poster
-        private val stampOverlay = binding.stampOverlay
         private val movieTitle = binding.movieTitle
+        private val stampOverlay = binding.stampOverlay
         
         // Long press detection
         private val longPressHandler = Handler(Looper.getMainLooper())
@@ -53,22 +59,32 @@ class HorizontalMovieAdapter(
         private var initialTouchX = 0f
         private var initialTouchY = 0f
 
+        @SuppressLint("ClickableViewAccessibility")
         fun bind(movie: Movie) {
-            val movieIsWatched = isWatched(movie.id)
 
             // Set movie title
             movieTitle.text = movie.title
             Timber.d("HorizontalMovieAdapter binding: ${movie.title}")
 
-            // Show/hide stamp overlay based on watched status
-            stampOverlay.isVisible = movieIsWatched
-            stampOverlay.alpha = if (movieIsWatched) 0.75f else 0f
-
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath, ImageLoader.SIZE_W500)
 
             // Click listeners
-            itemView.setOnClickListener { onClick(movie) }
+            itemView.setOnClickListener {
+                // Ask parent to preserve scroll before navigation
+                (itemView.parent as? RecyclerView)?.let { rv ->
+                    (rv.parent as? RecyclerView)?.let { outer ->
+                        outer.post {
+                            // Try to find HomeFragment via context tag if available
+                        }
+                    }
+                }
+                onClick(movie)
+            }
+
+            // Show/hide stamp overlay based on up-to-date watch state
+            val derivedState = getWatchState(movie.id)
+            updateStampVisibility(derivedState)
             
             // Long press touch handling
             itemView.setOnTouchListener { _, event ->
@@ -88,25 +104,27 @@ class HorizontalMovieAdapter(
                             itemView.parent?.requestDisallowInterceptTouchEvent(true)
                             
                             // Start the full-screen interaction
-                            fullScreenManager?.startSeamlessInteraction(
-                                movie = movie,
-                                initialTouchX = initialTouchX,
-                                initialTouchY = initialTouchY,
-                                sourceView = itemView,
-                                onWatchStateChanged = { clickedMovie, watchState ->
-                                    Timber.d("FullScreenMovieCardManager: ${clickedMovie.title} marked as $watchState")
-                                    when (watchState) {
-                                        WatchState.WATCHED -> { if (!isWatched(clickedMovie.id)) { onToggleWatched(clickedMovie) } }
-                                        WatchState.WILL_WATCH -> { Timber.d("Movie ${clickedMovie.title} marked as Will Watch") }
-                                        WatchState.NOT_INTERESTED -> { Timber.d("Movie ${clickedMovie.title} marked as Not Interested") }
-                                        WatchState.NONE -> { if (isWatched(clickedMovie.id)) { onToggleWatched(clickedMovie) } }
+                                                            fullScreenManager?.startSeamlessInteraction(
+                                    movie = movie,
+                                    initialTouchX = initialTouchX,
+                                    initialTouchY = initialTouchY,
+                                    sourceView = itemView,
+                                    onWatchStateChanged = { clickedMovie, watchState ->
+                                        Timber.d("FullScreenMovieCardManager: ${clickedMovie.title} marked as $watchState")
+                                        // Propagate the watch state change to the ViewModel
+                                        onWatchStateChanged?.invoke(clickedMovie, watchState)
+                                        when (watchState) {
+                                            WatchState.WATCHED -> { Timber.d("Movie ${clickedMovie.title} marked as Watched") }
+                                            WatchState.WILL_WATCH -> { Timber.d("Movie ${clickedMovie.title} marked as Will Watch") }
+                                            WatchState.NOT_INTERESTED -> { Timber.d("Movie ${clickedMovie.title} marked as Not Interested") }
+                                            WatchState.NONE -> {}
+                                        }
+                                    },
+                                    onCardClicked = { clickedMovie ->
+                                        Timber.d("FullScreenMovieCardManager: Card clicked: ${clickedMovie.title}")
+                                        onClick(clickedMovie)
                                     }
-                                },
-                                onCardClicked = { clickedMovie ->
-                                    Timber.d("FullScreenMovieCardManager: Card clicked: ${clickedMovie.title}")
-                                    onClick(clickedMovie)
-                                }
-                            )
+                                )
                         }
                         
                         // Schedule long press detection (1 second delay)
@@ -165,21 +183,33 @@ class HorizontalMovieAdapter(
                 }
             }
         }
-    }
-    
-    /** Update watched status optimistically for a specific movie */
-    fun updateMovieWatchedStatusOptimistic(movieId: Int, newWatchedState: Boolean) {
-        Timber.d("HorizontalMovieAdapter: Optimistically updating movie $movieId to watched=$newWatchedState")
         
-        // Find the movie in current list and update the UI
-        val currentList = currentList
-        val position = currentList.indexOfFirst { it.id == movieId }
-        if (position != -1) {
-            // Update just this item
-            notifyItemChanged(position)
-            Timber.d("HorizontalMovieAdapter: Updated item at position $position for movie $movieId")
-        } else {
-            Timber.d("HorizontalMovieAdapter: Movie $movieId not found in current list")
+        private fun updateStampVisibility(watchState: WatchState) {
+            Timber.d("HorizontalMovieAdapter: Updating stamp visibility for watch state: $watchState")
+            
+            when (watchState) {
+                WatchState.WATCHED -> {
+                    Timber.d("HorizontalMovieAdapter: Setting WATCHED stamp")
+                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
+                    stampOverlay.visibility = View.VISIBLE
+                }
+                WatchState.WILL_WATCH -> {
+                    Timber.d("HorizontalMovieAdapter: Setting WILL_WATCH stamp")
+                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_willwatch)
+                    stampOverlay.visibility = View.VISIBLE
+                }
+                WatchState.NOT_INTERESTED -> {
+                    Timber.d("HorizontalMovieAdapter: Setting NOT_INTERESTED stamp")
+                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                    stampOverlay.visibility = View.VISIBLE
+                }
+                WatchState.NONE -> {
+                    Timber.d("HorizontalMovieAdapter: Setting NONE stamp (hiding)")
+                    stampOverlay.visibility = View.GONE
+                }
+            }
+            
+            Timber.d("HorizontalMovieAdapter: Stamp overlay visibility set to: ${stampOverlay.visibility}")
         }
     }
 }

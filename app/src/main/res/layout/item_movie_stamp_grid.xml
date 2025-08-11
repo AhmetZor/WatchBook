@@ -25,17 +25,16 @@
             android:contentDescription="@string/poster"
             android:background="#F0F0F0"/>
 
-        <!-- Stamp overlay for watched movies -->
+        <!-- Dynamic stamp overlay for watch states -->
         <ImageView
             android:id="@+id/stampOverlay"
-            android:layout_width="220dp"
-            android:layout_height="220dp"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_stamp_watched"
             android:visibility="gone"
             android:scaleType="centerInside"
-            android:alpha="0.75"
-            android:contentDescription="Watched stamp" />
+            android:alpha="0.85"
+            android:contentDescription="Watch state stamp" />
 
         <!-- Hidden title for adapter compatibility -->
         <TextView

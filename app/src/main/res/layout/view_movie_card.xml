@@ -21,6 +21,17 @@
             android:contentDescription="Movie Poster"
             tools:src="@drawable/ic_launcher_background" />
 
+        <!-- Dynamic Stamp Overlay for watch states -->
+        <ImageView
+            android:id="@+id/stampOverlay"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            android:scaleType="centerInside"
+            android:alpha="0.85"
+            android:contentDescription="Watch state stamp" />
+
         <!-- Info Panel (shown on long press) -->
         <LinearLayout
             android:id="@+id/infoPanel"
@@ -167,23 +178,3 @@
     </FrameLayout>
 
 </androidx.cardview.widget.CardView>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

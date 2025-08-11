@@ -23,6 +23,7 @@ import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import androidx.lifecycle.repeatOnLifecycle
 import timber.log.Timber
 import kotlin.math.abs
 import com.example.watchbook.ui.components.FullScreenMovieCardManager
@@ -36,17 +37,17 @@ class HomeFragment : Fragment() {
     private var _sectionsBinding: FragmentHomeSectionsBinding? = null
     private val sectionsBinding get() = _sectionsBinding!!
 
-    private val vm: HomeViewModel by viewModels()
+    internal val vm: HomeViewModel by viewModels()
     private lateinit var listAdapter: MovieListAdapter
     private lateinit var sectionsAdapter: MovieSectionAdapter
     private lateinit var featuredAdapter: FeaturedMovieAdapter
-    private lateinit var categoryPagerAdapter: CategoryPagerAdapter
+    private lateinit var categoryPagerAdapter: CategoryPagerFragmentAdapter
     private lateinit var fullScreenManager: FullScreenMovieCardManager
     
     // FAB menu state
     private var isFabMenuOpen = false
     
-    // Scroll state preservation
+    // Scroll state preservation no longer used with fragment-based pager
     private var savedScrollStates: Map<Int, Int> = emptyMap()
     
     override fun onCreateView(
@@ -72,54 +73,41 @@ class HomeFragment : Fragment() {
         observeData()
         
         Timber.d("Initial view mode will be set by observer: ${if (vm.isGridView.value) "Sections" else "List"}")
-    }
 
-    override fun onPause() {
-        super.onPause()
-        // Save scroll states when fragment is paused (e.g., navigating to detail)
-        try {
-            if (this::categoryPagerAdapter.isInitialized) {
-                savedScrollStates = categoryPagerAdapter.saveScrollStates()
-            }
-        } catch (e: Exception) {
-            // Ignore any issues during state saving
+        // Attempt to restore scroll immediately on view creation (final restore also happens after data submit)
+        if (vm.isGridView.value) {
+            sectionsBinding.scrollContent.post { restoreScrollY() }
         }
     }
+
+    // Removed onPause/onResume scroll state persistence; handled within each page
     
     override fun onResume() {
         super.onResume()
-        // Restore scroll states when fragment is resumed (e.g., coming back from detail)
-        try {
-            if (this::categoryPagerAdapter.isInitialized && savedScrollStates.isNotEmpty()) {
-                // Restore immediately for any active view holders
-                categoryPagerAdapter.restoreScrollStates(savedScrollStates)
-                
-                // Also schedule a delayed restore after potential view creation
-                view?.postDelayed({
-                    categoryPagerAdapter.restoreScrollStates(savedScrollStates)
-                }, 300)
+        // When returning from detail, data may not change, so proactively restore scroll
+        if (vm.isGridView.value && _sectionsBinding != null) {
+            sectionsBinding.sectionsRecycler.post {
+                restoreGridScrollPosition()
+                restoreScrollYAfterLayout()
+                restoreVisibleSectionsHorizontalScroll()
             }
-        } catch (e: Exception) {
-            // Ignore any issues during state restoration
         }
     }
-
     override fun onDestroyView() {
         super.onDestroyView()
-        // Save scroll states before view destruction
-        try {
-            if (this::categoryPagerAdapter.isInitialized) {
-                savedScrollStates = categoryPagerAdapter.saveScrollStates()
-            }
-        } catch (e: Exception) {
-            // Ignore any issues during state saving
-        }
+        // No longer saving pager scroll states here
         
         // Clean up full-screen manager
         if (this::fullScreenManager.isInitialized) {
             fullScreenManager.destroy()
         }
         
+        // Persist scroll before tearing down views
+        if (vm.isGridView.value && _sectionsBinding != null) {
+            saveCurrentScrollY()
+            saveCurrentGridScrollPosition()
+        }
+
         sectionsBinding.featuredCarousel.adapter = null
         binding.recycler.adapter = null
         _binding = null
@@ -127,41 +115,25 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupAdapters() {
-        // Initialize the full-screen manager
-        fullScreenManager = FullScreenMovieCardManager(requireContext(), binding.mainContentContainer)
+        // Initialize the full-screen manager on the Activity content root so the card can appear above
+        // the top bar and all buttons
+        val activityRoot = requireActivity().findViewById<ViewGroup>(android.R.id.content)
+        fullScreenManager = FullScreenMovieCardManager(requireContext(), activityRoot)
+        // Provide genre resolver for fullscreen card via parent view tag using app-specific id
+        activityRoot.setTag(R.id.tag_genre_resolver, { ids: List<Int> -> vm.resolveGenresText(ids) })
         
         val movieClickHandler = { movie: Movie ->
+            // Preserve current grid scroll before navigating away
+            saveCurrentGridScrollPosition()
+            saveCurrentScrollY()
             Timber.d("Navigating to detail for movie: ${movie.title} (ID: ${movie.id})")
             val action = HomeFragmentDirections.actionHomeToDetail(movie.id)
             findNavController().navigate(action)
         }
 
-        val toggleWatchedHandler = { movie: Movie ->
-            Timber.d("Toggling watched status for movie: ${movie.title}")
-            
-            // Get current state and calculate new state
-            val currentWatchedState = vm.isMovieWatched(movie.id)
-            val newWatchedState = !currentWatchedState
-            
-            // ALWAYS optimistically update featured adapter if movie matches
-            featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
-            
-            // Also update the appropriate main view
-            if (vm.isGridView.value) {
-                // Update grid view sections optimistically
-                sectionsAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
-            } else {
-                // Update list view
-                listAdapter.updateMovieWatchedStatusOptimistic(movie.id, newWatchedState)
-            }
-            
-            // Then update the database (this will trigger the observer to sync all views)
-            vm.toggleWatchedStatus(movie)
-        }
+        // Legacy toggle handlers removed; we now use explicit watch states
 
-        val isWatchedChecker = { movieId: Int -> vm.isMovieWatched(movieId) }
-
-        listAdapter = MovieListAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker)
+        listAdapter = MovieListAdapter(movieClickHandler)
         
         val sectionTitleClickHandler = { category: MovieCategory ->
             // Save current grid scroll position before navigating away
@@ -180,13 +152,23 @@ class HomeFragment : Fragment() {
             }
         }
         
-        sectionsAdapter = MovieSectionAdapter(movieClickHandler, toggleWatchedHandler, isWatchedChecker, sectionTitleClickHandler, fullScreenManager)
+        sectionsAdapter = MovieSectionAdapter(
+            onMovieClick = movieClickHandler,
+            onSectionTitleClick = sectionTitleClickHandler,
+            fullScreenManager = fullScreenManager,
+            onWatchStateChanged = { movie, state -> vm.setMovieWatchState(movie, state) },
+            resolveWatchState = { id ->
+                when {
+                    vm.watchedMovieIds.value.contains(id) -> com.example.watchbook.data.local.entity.WatchState.WATCHED
+                    vm.willWatchMovieIds.value.contains(id) -> com.example.watchbook.data.local.entity.WatchState.WILL_WATCH
+                    vm.notInterestedMovieIds.value.contains(id) -> com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED
+                    else -> com.example.watchbook.data.local.entity.WatchState.NONE
+                }
+            }
+        )
         featuredAdapter = FeaturedMovieAdapter(
-            movieClickHandler, 
-            toggleWatchedHandler, 
-            isWatchedChecker,
-            vm.getRepository(),
-            viewLifecycleOwner.lifecycleScope
+            movieClickHandler,
+            genreResolver = { ids -> vm.resolveGenresText(ids) }
         )
     }
 
@@ -236,7 +218,13 @@ class HomeFragment : Fragment() {
 
     private fun setupRecyclerViews() {
         sectionsBinding.sectionsRecycler.adapter = sectionsAdapter
-        binding.recycler.adapter = listAdapter.withLoadStateFooter(LoadStateAdapter { listAdapter.retry() })
+        sectionsAdapter.stateRestorationPolicy = androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
+        // Provide per-section scroll save/restore hooks via tags
+        sectionsBinding.sectionsRecycler.setTag(
+            R.id.tag_section_scroll_provider,
+            { category: com.example.watchbook.domain.model.MovieCategory -> vm.getSectionHorizontalScroll(category) }
+        )
+        // Removed legacy list adapter hookup to avoid hidden unused work
     }
 
     private fun setupTabs() {
@@ -274,99 +262,104 @@ class HomeFragment : Fragment() {
 
     private fun observeData() {
         viewLifecycleOwner.lifecycleScope.launch {
-            vm.isGridView.collectLatest { isGridView -> updateViewMode(isGridView) }
-        }
-        
-        viewLifecycleOwner.lifecycleScope.launch {
-            vm.moviesFlow.collectLatest { pagingData ->
-                listAdapter.submitData(pagingData)
-            }
-        }
-        
-        viewLifecycleOwner.lifecycleScope.launch {
-            vm.movieSections.collectLatest { sections ->
-                sectionsAdapter.submitSections(sections)
-                
-                val featuredMovies = sections.find { it.category == MovieCategory.Popular }?.movies?.take(5) ?: emptyList()
-                if (featuredMovies.isNotEmpty()) {
-                    featuredAdapter.submitMovies(featuredMovies)
-                    setupSimpleCarouselIndicators(featuredMovies.size)
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                launch {
+                    vm.isGridView.collectLatest { isGridView -> updateViewMode(isGridView) }
                 }
-            }
-        }
-        
-        viewLifecycleOwner.lifecycleScope.launch {
-            vm.watchedMovieIds.collectLatest { watchedIds ->
-                Timber.d("Watched movie IDs updated: ${watchedIds.size} movies")
-                
-                // Update the appropriate view based on current mode
-                if (vm.isGridView.value) {
-                    // Update grid view components
-                    sectionsAdapter.refreshAllHorizontalAdapters()
-                    
-                    // Also update featured adapter to ensure sync in case of any missed updates
-                    // This acts as a safety net for the optimistic updates
-                    // We delay slightly to let any pending optimistic updates finish
-                    kotlinx.coroutines.delay(100)
-                    
-                    // Check if any featured movies need sync correction
-                    val featuredMovies = vm.movieSections.value.find { 
-                        it.category == com.example.watchbook.domain.model.MovieCategory.Popular 
-                    }?.movies?.take(5) ?: emptyList()
-                    
-                    featuredMovies.forEach { movie ->
-                        val expectedState = watchedIds.contains(movie.id)
-                        // This will correct any state mismatches without causing layout issues
-                        featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, expectedState)
+                launch {
+                    vm.movieSections.collectLatest { sections ->
+                        // Save current scroll so a refresh due to stamp updates won't jump to top
+                        if (vm.isGridView.value && sectionsBinding.sectionsRecycler.isAttachedToWindow) {
+                            saveCurrentGridScrollPosition()
+                            saveCurrentScrollY()
+                        }
+
+                        sectionsAdapter.submitSections(sections)
+
+                        // Restore scroll position after the new data is applied
+                        if (vm.isGridView.value) {
+                            sectionsBinding.sectionsRecycler.post {
+                                restoreGridScrollPosition()
+                                restoreScrollYAfterLayout()
+                            }
+                        }
+
+                        val featuredMovies = sections.find { it.category == MovieCategory.Popular }?.movies?.take(5) ?: emptyList()
+                        if (featuredMovies.isNotEmpty()) {
+                            featuredAdapter.submitMovies(featuredMovies)
+                            setupSimpleCarouselIndicators(featuredMovies.size)
+                            // Featured area height can change; restore scroll again after it updates
+                            sectionsBinding.scrollContent.post { restoreScrollYAfterLayout() }
+                        }
                     }
-                } else {
-                    // Update list view - refresh the adapter to show updated badges
-                    // PagingDataAdapter will automatically handle the state changes
-                    // We use notifyDataSetChanged as a fallback for any missed optimistic updates
-                    listAdapter.notifyDataSetChanged()
+                }
+                launch {
+                    vm.watchedMovieIds.collectLatest { watchedIds ->
+                        Timber.d("Watched movie IDs updated: ${watchedIds.size} movies")
+                        if (vm.isGridView.value) {
+                            sectionsAdapter.refreshAllHorizontalAdapters()
+                        }
+                    }
                 }
             }
         }
     }
     
     private fun updateViewMode(isGridView: Boolean) {
-        binding.sectionsLayout.root.isVisible = isGridView
-        binding.recycler.isVisible = false // Old list view disabled
-        binding.categoriesViewPager.isVisible = !isGridView // New ViewPager2 for list mode
-        binding.tabLayout.isVisible = !isGridView
-        view?.requestLayout()
-        
-        // Update toggle view icon based on current mode
-        val iconRes = if (isGridView) R.drawable.ic_view_list else R.drawable.ic_view_grid
-        binding.fabToggleView.setImageResource(iconRes)
-        
-        // Synchronize watched states when switching views
-        syncWatchedStatesOnViewSwitch(isGridView)
+        try {
+            // Update visibility
+            binding.sectionsLayout.root.isVisible = isGridView
+            binding.categoriesViewPager.isVisible = !isGridView
+            binding.tabLayout.isVisible = !isGridView
+            
+            // Only request layout if the view is properly attached
+            if (isAdded && !isDetached) {
+                view?.requestLayout()
+            }
+            
+            // Update toggle view icon based on current mode
+            val iconRes = if (isGridView) R.drawable.ic_view_list else R.drawable.ic_view_grid
+            binding.fabToggleView.setImageResource(iconRes)
+            
+            // Synchronize watched states when switching views
+            syncWatchedStatesOnViewSwitch(isGridView)
+            
+            Timber.d("View mode updated successfully to: ${if (isGridView) "Grid" else "List"}")
+        } catch (e: Exception) {
+            Timber.e(e, "Error updating view mode to: ${if (isGridView) "Grid" else "List"}")
+        }
     }
 
     private fun syncWatchedStatesOnViewSwitch(toGridView: Boolean) {
-        val watchedIds = vm.watchedMovieIds.value
-        Timber.d("Syncing watched states on view switch to ${if (toGridView) "grid" else "list"}, ${watchedIds.size} watched movies")
-        
-        if (toGridView) {
-            // Switching to grid view - sync featured carousel and sections
-            sectionsAdapter.refreshAllHorizontalAdapters()
+        try {
+            val watchedIds = vm.watchedMovieIds.value
+            Timber.d("Syncing watched states on view switch to ${if (toGridView) "grid" else "list"}, ${watchedIds.size} watched movies")
             
-            // Restore saved scroll position
-            restoreGridScrollPosition()
-            
-            // Sync featured movies
-            val featuredMovies = vm.movieSections.value.find { 
-                it.category == com.example.watchbook.domain.model.MovieCategory.Popular 
-            }?.movies?.take(5) ?: emptyList()
-            
-            featuredMovies.forEach { movie ->
-                val expectedState = watchedIds.contains(movie.id)
-                featuredAdapter.updateMovieWatchedStatusOptimistic(movie.id, expectedState)
+            if (toGridView) {
+                // Switching to grid view - sync featured carousel and sections
+                sectionsAdapter.refreshAllHorizontalAdapters()
+                
+                // Restore saved scroll position
+                restoreGridScrollPosition()
+                restoreScrollY()
+                
+                // No-op
+
+            } else {
+                // Switching to list view - no action needed, CategoryPageFragment handles its own data
             }
-        } else {
-            // Switching to list view - refresh the paging adapter
-            listAdapter.notifyDataSetChanged()
+            
+            Timber.d("Successfully synced watched states for ${if (toGridView) "grid" else "list"} view")
+        } catch (e: Exception) {
+            Timber.e(e, "Error syncing watched states for ${if (toGridView) "grid" else "list"} view")
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (vm.isGridView.value) {
+            saveCurrentScrollY()
+            saveCurrentGridScrollPosition()
         }
     }
     
@@ -377,6 +370,21 @@ class HomeFragment : Fragment() {
             val firstVisibleView = it.findViewByPosition(position)
             val offset = firstVisibleView?.top ?: 0
             vm.saveGridScrollPosition(position, offset)
+        }
+        // Save horizontal scroll for each visible section as well
+        val outerRv = sectionsBinding.sectionsRecycler
+        for (i in 0 until outerRv.childCount) {
+            val child = outerRv.getChildAt(i) ?: continue
+            val innerRv = child.findViewById<androidx.recyclerview.widget.RecyclerView>(com.example.watchbook.R.id.moviesRecycler)
+            val lm = innerRv?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: continue
+            val firstPos = lm.findFirstVisibleItemPosition()
+            val firstView = lm.findViewByPosition(firstPos)
+            val offset = firstView?.left ?: 0
+            val adapterPos = outerRv.getChildAdapterPosition(child)
+            if (adapterPos != androidx.recyclerview.widget.RecyclerView.NO_POSITION) {
+                val section = sectionsAdapter.currentList.getOrNull(adapterPos)
+                section?.let { vm.saveSectionHorizontalScroll(it.category, firstPos, offset) }
+            }
         }
     }
     
@@ -390,6 +398,61 @@ class HomeFragment : Fragment() {
                 Timber.d("Restored grid scroll position: $position, offset: $offset")
             }
         }
+    }
+
+    /** Restore horizontal scroll for all currently visible sections */
+    private fun restoreVisibleSectionsHorizontalScroll() {
+        val outerRv = sectionsBinding.sectionsRecycler
+        val tagKey = R.id.tag_section_scroll_provider
+        val provider = outerRv.getTag(tagKey) as? (com.example.watchbook.domain.model.MovieCategory) -> Pair<Int, Int>
+        for (i in 0 until outerRv.childCount) {
+            val child = outerRv.getChildAt(i) ?: continue
+            val adapterPos = outerRv.getChildAdapterPosition(child)
+            if (adapterPos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) continue
+            val section = sectionsAdapter.currentList.getOrNull(adapterPos) ?: continue
+            val innerRv = child.findViewById<androidx.recyclerview.widget.RecyclerView>(com.example.watchbook.R.id.moviesRecycler)
+            val lm = innerRv?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: continue
+            val (savedPos, savedOffset) = provider?.invoke(section.category) ?: (0 to 0)
+            if (savedPos != 0 || savedOffset != 0) {
+                innerRv.post { lm.scrollToPositionWithOffset(savedPos, savedOffset) }
+            }
+        }
+    }
+
+    private fun saveCurrentScrollY() {
+        val y = sectionsBinding.scrollContent.scrollY
+        vm.saveGridScrollY(y)
+        Timber.d("Saved NestedScrollView scrollY: $y")
+    }
+
+    private fun restoreScrollY() {
+        val y = vm.getSavedGridScrollY()
+        if (y != 0) {
+            sectionsBinding.scrollContent.post {
+                sectionsBinding.scrollContent.scrollTo(0, y)
+                Timber.d("Restored NestedScrollView scrollY: $y")
+            }
+        }
+    }
+
+    private fun restoreScrollYAfterLayout() {
+        val desiredY = vm.getSavedGridScrollY()
+        if (desiredY == 0) return
+        val scrollView = sectionsBinding.scrollContent
+        scrollView.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            private var attempts = 0
+            override fun onGlobalLayout() {
+                attempts++
+                if (attempts > 3 || !isAdded) {
+                    scrollView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    return
+                }
+                scrollView.post {
+                    scrollView.scrollTo(0, desiredY)
+                    Timber.d("Restored NestedScrollView scrollY after layout to: $desiredY (attempt $attempts)")
+                }
+            }
+        })
     }
     
     private fun setupBackNavigation() {
@@ -422,28 +485,27 @@ class HomeFragment : Fragment() {
         binding.fabMenu.setOnClickListener {
             toggleFabMenu()
         }
-
+        
         // FAB menu items
         binding.fabProfile.setOnClickListener {
-            toggleFabMenu()
             val action = HomeFragmentDirections.actionHomeToProfile()
             findNavController().navigate(action)
+            closeFabMenu()
         }
-
+        
         binding.fabToggleView.setOnClickListener {
-            toggleFabMenu()
             vm.toggleViewMode()
+            closeFabMenu()
         }
-
-        // Search FAB button
-        binding.fabSearch.setOnClickListener {
-            val action = HomeFragmentDirections.actionHomeToSearch()
-            findNavController().navigate(action)
-        }
-
-        // Stampbook FAB button
+        
+        // Bottom navigation
         binding.fabStampbook.setOnClickListener {
             val action = HomeFragmentDirections.actionHomeToStampbook()
+            findNavController().navigate(action)
+        }
+        
+        binding.fabSearch.setOnClickListener {
+            val action = HomeFragmentDirections.actionHomeToSearch()
             findNavController().navigate(action)
         }
     }
@@ -537,28 +599,12 @@ class HomeFragment : Fragment() {
     }
     
     private fun setupCategoryPager() {
-        categoryPagerAdapter = CategoryPagerAdapter(
-            categories = vm.categories,
-            movieClickHandler = { movie ->
-                val action = com.example.watchbook.ui.home.HomeFragmentDirections.actionHomeToDetail(movie.id)
-                findNavController().navigate(action)
-            },
-            toggleWatchedHandler = { movie ->
-                Timber.d("Toggling watched status for movie: ${movie.title}")
-                
-                // Update database (this will trigger observers to sync all views)
-                vm.toggleWatchedStatus(movie)
-            },
-            isWatchedChecker = { movieId -> vm.isMovieWatched(movieId) },
-            lifecycleOwner = viewLifecycleOwner
-        )
-        
-        // Set up the movies flow provider
-        categoryPagerAdapter.setMoviesFlowProvider { category ->
-            vm.getMoviesForCategory(category)
-        }
-        
+        categoryPagerAdapter = CategoryPagerFragmentAdapter(this, vm.categories)
         binding.categoriesViewPager.adapter = categoryPagerAdapter
+        
+        // Set ViewPager2 to retain fragments to prevent recreation
+        // Use a smaller offscreen limit to prevent all fragments from being created at once
+        binding.categoriesViewPager.offscreenPageLimit = 1
         
         // Add page change callback to sync with tabs
         binding.categoriesViewPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
@@ -570,12 +616,7 @@ class HomeFragment : Fragment() {
                 // Update tab selection
                 binding.tabLayout.selectTab(binding.tabLayout.getTabAt(position))
                 
-                // Save scroll states whenever page changes
-                try {
-                    savedScrollStates = categoryPagerAdapter.saveScrollStates()
-                } catch (e: Exception) {
-                    // Ignore save errors
-                }
+                // Scroll state saving handled per fragment/page
                 
                 Timber.d("ViewPager page changed to: ${category.displayName}, position: $position")
             }
@@ -586,15 +627,13 @@ class HomeFragment : Fragment() {
         if (initialCategoryIndex != -1) {
             binding.categoriesViewPager.setCurrentItem(initialCategoryIndex, false)
         }
+        
+        Timber.d("Category pager setup completed with ${vm.categories.size} categories")
     }
     
 
     
     private fun scrollToTop() {
-        if (binding.recycler.isVisible) {
-            // Use smooth scrolling for better UX
-            binding.recycler.smoothScrollToPosition(0)
-        }
         if (sectionsBinding.scrollContent.isVisible) {
             sectionsBinding.scrollContent.smoothScrollTo(0, 0)
         }

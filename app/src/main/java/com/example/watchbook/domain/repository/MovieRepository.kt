@@ -13,17 +13,23 @@ interface MovieRepository {
     suspend fun getMoviesForSection(category: MovieCategory, limit: Int = 10): List<Movie>
     
     // Enhanced Stamp Collection System
-    suspend fun toggleWatchedStatus(movieId: Int): Boolean // Returns new watched status
+    suspend fun toggleWatchedStatus(movieId: Int): Boolean // Returns new watched status (legacy, consider removing)
     suspend fun setMovieWatchState(movieId: Int, watchState: WatchState): Boolean
     suspend fun getMovieWatchState(movieId: Int): WatchState
     suspend fun getMovieById(movieId: Int): Movie?
-    fun getWatchedMovies(): Flow<List<Movie>>
-    fun getWatchedMoviesCount(): Flow<Int>
-    fun getWatchedMovieIds(): Flow<List<Int>> // For efficient watched status checking
     
-    // New methods for different watch states
+    // Unified watch state methods
     fun getMoviesByWatchState(watchState: WatchState): Flow<List<Movie>>
     fun getMoviesCountByWatchState(watchState: WatchState): Flow<Int>
+    fun getMovieIdsByWatchState(watchState: WatchState): Flow<List<Int>> // For efficient watch state checking
+    
+    // Force refresh watch state collections
+    fun refreshWatchStateCollections()
+    
+    // Legacy methods - consider removing these in favor of getMoviesByWatchState(WatchState.WATCHED)
+    fun getWatchedMovies(): Flow<List<Movie>> // Use getMoviesByWatchState(WatchState.WATCHED) instead
+    fun getWatchedMoviesCount(): Flow<Int> // Use getMoviesCountByWatchState(WatchState.WATCHED) instead
+    fun getWatchedMovieIds(): Flow<List<Int>> // Use getMovieIdsByWatchState(WatchState.WATCHED) instead
     
     // Movie Details
     suspend fun getMovieDetails(movieId: Int): MovieDetails?

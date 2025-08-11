@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.PagingData
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -13,6 +14,7 @@ import com.example.watchbook.domain.model.MovieCategory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import timber.log.Timber
 
 /**
@@ -65,6 +67,12 @@ class CategoryPagerAdapter(
             viewHolders.remove(it)
             Timber.d("Saved scroll state on recycle for position $it: ${persistentScrollStates[it]}")
         }
+        // Best-effort cancel of any collection owned by holder
+        try {
+            val field = holder.javaClass.getDeclaredField("collectJob")
+            field.isAccessible = true
+            (field.get(holder) as? kotlinx.coroutines.Job)?.cancel()
+        } catch (_: Exception) { }
     }
 
     override fun getItemCount(): Int = categories.size
@@ -76,6 +84,7 @@ class CategoryPagerAdapter(
         private var movieAdapter: MovieListAdapter? = null
         private var currentCategory: MovieCategory? = null
         private val layoutManager = LinearLayoutManager(binding.root.context)
+        private var collectJob: Job? = null
 
         init {
             // Set up RecyclerView with preserved layout manager
@@ -117,9 +126,7 @@ class CategoryPagerAdapter(
             // Create adapter for this category if needed
             if (movieAdapter == null) {
                 movieAdapter = MovieListAdapter(
-                    movieClickHandler, 
-                    toggleWatchedHandler, 
-                    isWatchedChecker
+                    movieClickHandler
                 )
                 binding.categoryRecyclerView.adapter = movieAdapter
                 Timber.d("Created new MovieListAdapter for ${category.displayName}")
@@ -127,16 +134,19 @@ class CategoryPagerAdapter(
 
             // Load movies for this category
             moviesFlowProvider?.invoke(category)?.let { moviesFlow ->
-                lifecycleOwner.lifecycleScope.launch {
-                    moviesFlow.collectLatest { pagingData ->
-                        Timber.d("Loading movies for ${category.displayName}")
-                        movieAdapter?.submitData(pagingData)
-                        
-                        // Restore scroll state after data is loaded
-                        persistentScrollStates[position]?.let { scrollPosition ->
-                            binding.categoryRecyclerView.post {
-                                restoreScrollState(scrollPosition)
-                                Timber.d("Auto-restored scroll position $scrollPosition for ${category.displayName}")
+                // Cancel existing collection for this holder
+                collectJob?.cancel()
+                collectJob = lifecycleOwner.lifecycleScope.launch {
+                    lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                        moviesFlow.collectLatest { pagingData ->
+                            Timber.d("Loading movies for ${category.displayName}")
+                            movieAdapter?.submitData(pagingData)
+                            // Restore scroll state after data is loaded
+                            persistentScrollStates[position]?.let { scrollPosition ->
+                                binding.categoryRecyclerView.post {
+                                    restoreScrollState(scrollPosition)
+                                    Timber.d("Auto-restored scroll position $scrollPosition for ${category.displayName}")
+                                }
                             }
                         }
                     }

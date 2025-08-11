@@ -299,13 +299,51 @@ class MovieCardView @JvmOverloads constructor(
     fun bind(movie: Movie) {
         this.movie = movie
         
+        Timber.d("MovieCardView: Binding movie ${movie.title} with watch state: ${movie.watchState}")
+        
         // Load movie poster
         ImageLoader.loadMoviePoster(binding.moviePoster, movie.posterPath)
         
         // Set movie info
         binding.movieTitle.text = movie.title
         binding.movieYear.text = movie.releaseDate?.take(4) ?: "Unknown"
-        binding.movieRating.text = "8.5" // TODO: Get actual rating from movie details
+        binding.movieRating.text = movie.voteAverage?.toString() ?: "N/A"
+        
+        // Show appropriate stamp based on watch state
+        updateStampVisibility(movie.watchState)
+        
+        // Debug: Check if stamp overlay is visible
+        Timber.d("MovieCardView: Stamp overlay visibility after binding: ${binding.stampOverlay.visibility}")
+    }
+    
+    private fun updateStampVisibility(watchState: WatchState) {
+        val stampOverlay = binding.stampOverlay
+        
+        Timber.d("MovieCardView: Updating stamp visibility for ${movie?.title} with watch state: $watchState")
+        
+        when (watchState) {
+            WatchState.WATCHED -> {
+                Timber.d("MovieCardView: Setting WATCHED stamp for ${movie?.title}")
+                stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
+                stampOverlay.visibility = android.view.View.VISIBLE
+            }
+            WatchState.WILL_WATCH -> {
+                Timber.d("MovieCardView: Setting WILL_WATCH stamp for ${movie?.title}")
+                stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_willwatch)
+                stampOverlay.visibility = android.view.View.VISIBLE
+            }
+            WatchState.NOT_INTERESTED -> {
+                Timber.d("MovieCardView: Setting NOT_INTERESTED stamp for ${movie?.title}")
+                stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                stampOverlay.visibility = android.view.View.VISIBLE
+            }
+            WatchState.NONE -> {
+                Timber.d("MovieCardView: Hiding stamp for ${movie?.title}")
+                stampOverlay.visibility = android.view.View.GONE
+            }
+        }
+        
+        Timber.d("MovieCardView: Stamp overlay visibility set to: ${stampOverlay.visibility}")
     }
     
     fun setInteractive(interactive: Boolean) {

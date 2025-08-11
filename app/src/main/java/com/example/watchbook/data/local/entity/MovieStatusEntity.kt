@@ -10,10 +10,10 @@ enum class WatchState {
     NONE           // No state set (default)
 }
 
-@Entity(tableName = "watched_movies")
-data class WatchedMovieEntity(
+@Entity(tableName = "movie_status")
+data class MovieStatusEntity(
     @PrimaryKey
     val movieId: Int,
-    val watchState: WatchState = WatchState.WATCHED, // Default to WATCHED for backward compatibility
+    val watchState: WatchState = WatchState.WATCHED, // Requires TypeConverter
     val watchedAt: Long = System.currentTimeMillis() // Track when the movie was marked
 )

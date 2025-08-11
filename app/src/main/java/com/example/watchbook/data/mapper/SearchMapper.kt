@@ -77,14 +77,6 @@ fun PagedResponseDto<DiscoverMovieDto>.discoverToDomain(watchedMovieIds: Set<Int
  * where movie details can be fetched as needed.
  */
 
-fun List<Movie>.filterWatched(watchedFilter: WatchedFilter, watchedMovieIds: Set<Int>): List<Movie> {
-    return when (watchedFilter) {
-        WatchedFilter.ALL_MOVIES -> this
-        WatchedFilter.ONLY_WATCHED -> this.filter { watchedMovieIds.contains(it.id) }
-        WatchedFilter.ONLY_UNWATCHED -> this.filter { !watchedMovieIds.contains(it.id) }
-    }
-}
-
 /**
  * Helper functions for building TMDB query parameters
  */

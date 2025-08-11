@@ -140,6 +140,7 @@
             android:textColor="?attr/colorOnSurface" />
 
         <LinearLayout
+            android:id="@+id/streamingProviderAddContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -186,6 +187,7 @@
             android:textColor="?attr/colorOnSurface" />
 
         <LinearLayout
+            android:id="@+id/genreAddContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -232,6 +234,7 @@
             android:textColor="?attr/colorOnSurface" />
 
         <LinearLayout
+            android:id="@+id/countryAddContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -267,32 +270,63 @@
             app:chipSpacing="8dp"
             app:singleSelection="false" />
 
-        <!-- Watched Status Section -->
+        <!-- Movie Status Section -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Watched Status"
+            android:text="Movie Status"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox.ExposedDropdownMenu"
+        <LinearLayout
+            android:id="@+id/movieStatusAddContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Filter by Watched Status">
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-            <AutoCompleteTextView
-                android:id="@+id/watchedFilterDropdown"
-                android:layout_width="match_parent"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/addMovieStatusButton"
+                style="@style/Widget.MaterialComponents.Button.Icon"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                app:icon="@drawable/ic_add"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                android:contentDescription="Add Movie Status" />
+
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:inputType="none"
-                android:text="All Movies"
-                tools:ignore="HardcodedText" />
+                android:text="Add movie statuses"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="14sp" />
 
-        </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <!-- Selected Movie Statuses Container -->
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/movieStatusChipGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:chipSpacing="8dp"
+            app:singleSelection="false" />
+            
+        <!-- Movie Status Filter Description -->
+        <TextView
+            android:id="@+id/movieStatusDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Showing all movies (no status filter)"
+            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textStyle="italic" />
 
         <!-- Action Buttons -->
         <LinearLayout

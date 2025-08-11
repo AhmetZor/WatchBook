@@ -2,6 +2,7 @@ package com.example.watchbook.ui.home
 
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import androidx.core.view.isVisible
@@ -13,8 +14,6 @@ import com.example.watchbook.utils.ImageLoader
 
 class MovieListAdapter(
     private val onClick: (Movie) -> Unit,
-    private val onToggleWatched: (Movie) -> Unit,
-    private val isWatched: (Int) -> Boolean
 ) : PagingDataAdapter<Movie, MovieListAdapter.MovieViewHolder>(MovieDiffUtil) {
     
     private var recyclerView: RecyclerView? = null
@@ -45,12 +44,18 @@ class MovieListAdapter(
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
-        val movie = getItem(position)
-        // PERFORMANCE FIX: Remove excessive logging that was spamming logcat and slowing UI
-        if (movie != null) {
-            holder.bind(movie)
+        getItem(position)?.let { holder.bind(it) }
+    }
+
+    override fun onBindViewHolder(holder: MovieViewHolder, position: Int, payloads: MutableList<Any>) {
+        val hasWatchedPayload = payloads.contains(com.example.watchbook.utils.MovieDiffUtil.PAYLOAD_WATCHED)
+        val hasWatchStatePayload = payloads.contains(com.example.watchbook.utils.MovieDiffUtil.PAYLOAD_WATCH_STATE)
+        if (hasWatchedPayload || hasWatchStatePayload) {
+            val movie = getItem(position) ?: return
+            holder.bindWatchStateOnly(movie.watchState)
+        } else {
+            super.onBindViewHolder(holder, position, payloads)
         }
-        // Note: With enablePlaceholders = false, we shouldn't get null items anymore
     }
 
     /**
@@ -68,8 +73,6 @@ class MovieListAdapter(
                     if (position != RecyclerView.NO_POSITION && 
                         movie != null && 
                         movie.id == movieId) {
-                        // Optimistically update the badge visibility
-                        viewHolder.updateWatchedBadgeOptimistic(newWatchedState)
                         return
                     }
                 }
@@ -84,14 +87,7 @@ class MovieListAdapter(
         private val movieReleaseDate = binding.movieReleaseDate
         private val watchedBadge = binding.watchedIndicator
 
-        fun updateWatchedBadgeOptimistic(newWatchedState: Boolean) {
-            watchedBadge.isVisible = newWatchedState
-            watchedBadge.alpha = 1.0f // Reset alpha after update
-            timber.log.Timber.d("Updated list watched badge: $newWatchedState")
-        }
-
         fun bind(movie: Movie) {
-            val movieIsWatched = isWatched(movie.id)
 
             // Set movie data
             movieTitle.text = movie.title
@@ -101,16 +97,38 @@ class MovieListAdapter(
             } else {
                 "Unknown"
             }
-
-            // Update watched badge
-            watchedBadge.isVisible = movieIsWatched
-            watchedBadge.alpha = 1.0f
-
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath, ImageLoader.SIZE_W500)
 
             // Click listeners
             itemView.setOnClickListener { onClick(movie) }
+
+            // Update watched badge based on watch state
+            updateWatchedBadge(movie.watchState)
+        }
+        
+        fun bindWatchStateOnly(watchState: com.example.watchbook.data.local.entity.WatchState) {
+            updateWatchedBadge(watchState)
+        }
+
+        private fun updateWatchedBadge(watchState: com.example.watchbook.data.local.entity.WatchState) {
+            when (watchState) {
+                com.example.watchbook.data.local.entity.WatchState.WATCHED -> {
+                    watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
+                    watchedBadge.visibility = View.VISIBLE
+                }
+                com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> {
+                    watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_willwatch)
+                    watchedBadge.visibility = View.VISIBLE
+                }
+                com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> {
+                    watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                    watchedBadge.visibility = View.VISIBLE
+                }
+                com.example.watchbook.data.local.entity.WatchState.NONE -> {
+                    watchedBadge.visibility = View.GONE
+                }
+            }
         }
     }
 }

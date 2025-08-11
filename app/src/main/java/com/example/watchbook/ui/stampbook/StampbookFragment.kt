@@ -5,14 +5,26 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import com.example.watchbook.data.local.entity.WatchState
 import com.example.watchbook.databinding.FragmentStampbookBinding
+import com.example.watchbook.ui.home.HomeViewModel
+import com.google.android.material.tabs.TabLayoutMediator
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @AndroidEntryPoint
 class StampbookFragment : Fragment() {
 
     private var _binding: FragmentStampbookBinding? = null
     private val binding get() = _binding!!
+    
+    private val homeViewModel: HomeViewModel by activityViewModels()
+    private lateinit var stampbookPagerAdapter: StampbookPagerAdapter
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -26,16 +38,58 @@ class StampbookFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
-        // TODO: Implement stampbook functionality
-        // - Display watched movies collection
-        // - Show watch statistics
-        // - Filter by genres, years, etc.
-        // - Export/share collection
-        // etc.
+        setupViewPager()
+        setupTabLayout()
+        observeCollectionState()
+    }
+    
+    private fun setupViewPager() {
+        stampbookPagerAdapter = StampbookPagerAdapter(this)
+        binding.viewPager.adapter = stampbookPagerAdapter
+    }
+    
+    private fun setupTabLayout() {
+        TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
+            tab.text = when (position) {
+                0 -> "Watched"
+                1 -> "Will Watch"
+                2 -> "Not Interested"
+                else -> "Unknown"
+            }
+        }.attach()
+    }
+    
+    private fun observeCollectionState() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            homeViewModel.allMarkedMovieIds.collectLatest { allMarkedIds ->
+                if (allMarkedIds.isEmpty()) {
+                    binding.emptyState.visibility = View.VISIBLE
+                    binding.viewPager.visibility = View.GONE
+                    binding.tabLayout.visibility = View.GONE
+                } else {
+                    binding.emptyState.visibility = View.GONE
+                    binding.viewPager.visibility = View.VISIBLE
+                    binding.tabLayout.visibility = View.VISIBLE
+                }
+            }
+        }
     }
     
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+    
+    inner class StampbookPagerAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
+        override fun getItemCount(): Int = 3
+        
+        override fun createFragment(position: Int): Fragment {
+            return when (position) {
+                0 -> WatchStateCollectionFragment.newInstance(WatchState.WATCHED)
+                1 -> WatchStateCollectionFragment.newInstance(WatchState.WILL_WATCH)
+                2 -> WatchStateCollectionFragment.newInstance(WatchState.NOT_INTERESTED)
+                else -> throw IllegalArgumentException("Invalid position: $position")
+            }
+        }
     }
 }

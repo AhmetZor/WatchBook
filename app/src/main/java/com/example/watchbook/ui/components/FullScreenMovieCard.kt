@@ -30,10 +30,10 @@ class FullScreenMovieCard @JvmOverloads constructor(
     
     // Drag state
     private var isDragging = false
-    private var dragStartX = 0f
-    private var dragStartY = 0f
-    private var dragThreshold = 150f // Increased from 100f - harder to trigger
-    private var maxDragDistance = 400f // Increased from 300f - more visual feedback area
+    private var startRawX = 0f
+    private var startRawY = 0f
+    private var dragThreshold = 220f // Significantly higher to avoid accidental triggers
+    private var maxDragDistance = 480f
     
     // Animation
     private var originalScale = 1f
@@ -43,13 +43,15 @@ class FullScreenMovieCard @JvmOverloads constructor(
         // No touch listener needed - touch events are handled by the manager
     }
     
+    fun setInitialTouch(startX: Float, startY: Float) {
+        this.startRawX = startX
+        this.startRawY = startY
+    }
+    
     fun updateDragFeedbackFromManager(currentX: Float, currentY: Float) {
-        val centerX = width / 2f
-        val centerY = height / 2f
-        
-        // Calculate distance from center
-        val deltaX = currentX - centerX
-        val deltaY = currentY - centerY
+        // Calculate distance from finger's starting point using raw coordinates
+        val deltaX = currentX - startRawX
+        val deltaY = currentY - startRawY
         val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
         
         // Normalize distance for alpha calculation
@@ -57,19 +59,19 @@ class FullScreenMovieCard @JvmOverloads constructor(
         
         // Update hint visibility based on drag direction - increased trigger areas for left/right, harder for bottom
         when {
-            abs(deltaX) > abs(deltaY) && deltaX < -50f -> { // Increased from -30f for left
+            abs(deltaX) > abs(deltaY) && deltaX < -80f -> { // require more horizontal intent for left
                 // Dragging left (Watched)
                 binding.leftHint.alpha = normalizedDistance
                 binding.rightHint.alpha = 0f
                 binding.bottomHint.alpha = 0f
             }
-            abs(deltaX) > abs(deltaY) && deltaX > 50f -> { // Increased from 30f for right
+            abs(deltaX) > abs(deltaY) && deltaX > 80f -> { // require more horizontal intent for right
                 // Dragging right (Will Watch)
                 binding.leftHint.alpha = 0f
                 binding.rightHint.alpha = normalizedDistance
                 binding.bottomHint.alpha = 0f
             }
-            deltaY > 80f -> { // Increased from 30f - much harder to trigger "Not Interested"
+            deltaY > 220f -> { // dramatically harder to trigger "Not Interested"
                 // Dragging down (Not Interested)
                 binding.leftHint.alpha = 0f
                 binding.rightHint.alpha = 0f
@@ -83,12 +85,12 @@ class FullScreenMovieCard @JvmOverloads constructor(
             }
         }
         
-        // Start dragging if we haven't already
+        // Start dragging if we haven't already (relative to start)
         if (!isDragging) {
             val distanceFromStart = sqrt(
-                (currentX - dragStartX).pow(2) + (currentY - dragStartY).pow(2)
+                (currentX - startRawX).pow(2) + (currentY - startRawY).pow(2)
             )
-            if (distanceFromStart > 10f) {
+            if (distanceFromStart > 20f) {
                 isDragging = true
                 startDrag()
             }
@@ -96,25 +98,28 @@ class FullScreenMovieCard @JvmOverloads constructor(
     }
     
     fun endDragFromManager(endX: Float, endY: Float) {
-        val centerX = width / 2f
-        val centerY = height / 2f
-        
-        val deltaX = endX - centerX
-        val deltaY = endY - centerY
+        // Compute relative movement from the finger's starting point (raw)
+        val deltaX = endX - startRawX
+        val deltaY = endY - startRawY
         val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
+        
+        Timber.d("FullScreenMovieCard: endDragFromManager called - deltaX: $deltaX, deltaY: $deltaY, distance: $distance, threshold: $dragThreshold")
         
         if (distance > dragThreshold) {
             // Determine the action based on drag direction - using increased thresholds
             val watchState = when {
                 abs(deltaX) > abs(deltaY) && deltaX < -dragThreshold -> WatchState.WATCHED
                 abs(deltaX) > abs(deltaY) && deltaX > dragThreshold -> WatchState.WILL_WATCH
-                deltaY > dragThreshold * 1.5f -> WatchState.NOT_INTERESTED // Much harder to trigger
+                deltaY > dragThreshold * 1.4f -> WatchState.NOT_INTERESTED // Still very deliberate
                 else -> null
             }
+            
+            Timber.d("FullScreenMovieCard: Determined watch state: $watchState")
             
             if (watchState != null) {
                 // Trigger the action
                 movie?.let { movie ->
+                    Timber.d("FullScreenMovieCard: Invoking onWatchStateChanged for ${movie.title} with state $watchState")
                     onWatchStateChanged?.invoke(movie, watchState)
                     Timber.d("FullScreenMovieCard: ${movie.title} marked as $watchState")
                 }
@@ -140,10 +145,10 @@ class FullScreenMovieCard @JvmOverloads constructor(
     }
     
     private fun startDrag() {
-        // Further expand the card when dragging starts
+        // Slight scale effect when dragging starts
         animate()
-            .scaleX(1.03f) // Reduced from 1.05f since card is smaller
-            .scaleY(1.03f)
+            .scaleX(1.02f)
+            .scaleY(1.02f)
             .setDuration(100) // Quick transition
             .start()
         
@@ -220,21 +225,44 @@ class FullScreenMovieCard @JvmOverloads constructor(
         
         // Show info panel immediately
         binding.infoPanel.isVisible = true
-        binding.infoPanel.alpha = 0.8f
+        binding.infoPanel.alpha = 0.95f
         
         // Hide hints initially
         binding.leftHint.alpha = 0f
         binding.rightHint.alpha = 0f
         binding.bottomHint.alpha = 0f
         
-        // Load high-resolution movie poster with original size for better quality
-        // This ensures the poster displays at full resolution with proper aspect ratio
-        ImageLoader.loadMoviePoster(binding.moviePoster, movie.posterPath, ImageLoader.SIZE_ORIGINAL)
+        // Load high-resolution movie poster with larger size for quality/perf balance
+        ImageLoader.loadMoviePoster(binding.moviePoster, movie.posterPath, ImageLoader.SIZE_W780)
         
-        // Set movie info
-        binding.movieTitle.text = movie.title
-        binding.movieYear.text = movie.releaseDate?.take(4) ?: "Unknown"
-        binding.movieRating.text = "8.5" // TODO: Get actual rating from movie details
+        // Poster overlay info
+        binding.posterTitle.text = movie.title
+        binding.posterYear.text = movie.releaseDate?.take(4) ?: "Unknown"
+        // Real rating: if Movie has no rating, fallback to 0.0 (extend Movie if needed)
+        val rating = movie.voteAverage ?: try {
+            (this.getTag(com.example.watchbook.R.id.tag_movie_details) as? com.example.watchbook.domain.model.MovieDetails)?.voteAverage
+        } catch (_: Exception) { null }
+        binding.posterRating.text = String.format("%.1f", rating ?: 0.0)
+
+        // Genres: resolve via genre ids map; fallback to details if available
+        var genreText: String? = null
+        if (movie.genreIds.isNotEmpty()) {
+            genreText = try {
+                (this.getTag(com.example.watchbook.R.id.tag_genre_resolver) as? (List<Int>) -> String)?.invoke(movie.genreIds)
+            } catch (_: Exception) { null }
+        }
+        if (genreText.isNullOrEmpty()) {
+            val details = try { this.getTag(com.example.watchbook.R.id.tag_movie_details) as? com.example.watchbook.domain.model.MovieDetails } catch (_: Exception) { null }
+            genreText = details?.genres?.joinToString(separator = " • ") { it.name }
+        }
+        if (!genreText.isNullOrEmpty()) {
+            binding.posterGenres.isVisible = true
+            binding.posterGenres.text = genreText
+        } else {
+            binding.posterGenres.isVisible = false
+        }
+
+        // Full overview
         binding.movieOverview.text = movie.overview ?: "No overview available"
     }
     

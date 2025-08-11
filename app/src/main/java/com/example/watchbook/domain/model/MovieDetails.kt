@@ -1,5 +1,7 @@
 package com.example.watchbook.domain.model
 
+import com.example.watchbook.data.local.entity.WatchState
+
 data class MovieDetails(
     val id: Int,
     val title: String,
@@ -22,7 +24,8 @@ data class MovieDetails(
     val homepage: String?,
     val imdbId: String?,
     val productionCompanies: List<ProductionCompany>,
-    val isWatched: Boolean = false
+    val isWatched: Boolean = false,
+    val watchState: WatchState = WatchState.NONE
 )
 
 data class Genre(
