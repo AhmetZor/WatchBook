@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.example.watchbook.R
+import com.example.watchbook.MainActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -82,6 +83,18 @@ class DetailFragment : Fragment() {
         
         Timber.d("DetailFragment created for movie ID: ${args.movieId}")
         
+        // Configure toolbar for back navigation; title will update with data
+        (requireActivity() as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.apply {
+            setDisplayHomeAsUpEnabled(true)
+            title = ""
+        }
+        val toolbar = (requireActivity() as MainActivity).getToolbar()
+        val backIcon = androidx.appcompat.content.res.AppCompatResources.getDrawable(requireContext(), R.drawable.ic_arrow_left)
+        if (toolbar.navigationIcon !== backIcon) {
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_left)
+        }
+        toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+
         setupAdapters()
         setupListeners()
         observeState()
@@ -211,6 +224,7 @@ class DetailFragment : Fragment() {
 
     private fun renderMovieDetails(movieDetails: com.example.watchbook.domain.model.MovieDetails, state: DetailUiState) {
         movieTitle.text = movieDetails.title
+        (requireActivity() as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.title = movieDetails.title
         
         // Update WatchBook button text
         addToWatchBookButton.text = if (movieDetails.isWatched) {

@@ -19,6 +19,7 @@ import androidx.paging.LoadState
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.R
+import com.example.watchbook.MainActivity
 import com.example.watchbook.databinding.FragmentSearchBinding
 import com.example.watchbook.databinding.LayoutSearchFiltersBinding
 import com.example.watchbook.databinding.DialogSortBinding
@@ -67,13 +68,13 @@ class SearchFragment : Fragment() {
         setupRecyclerView()
         setupSearchInput()
         setupFilterPanel()
-        setupSortButton()
         observeViewModel()
 
         // Handle navigation arguments - removed for now since args are causing issues
     }
 
     override fun onDestroyView() {
+        // Do not reset the toolbar here; Home will reconfigure in its onResume
         super.onDestroyView()
         _binding = null
         _filterBinding = null
@@ -121,16 +122,33 @@ class SearchFragment : Fragment() {
     }
 
     private fun setupSearchInput() {
-        binding.searchInput.addTextChangedListener { text ->
+        // Configure app toolbar for Search screen
+        val toolbar = (requireActivity() as MainActivity).getToolbar()
+        toolbar.menu.clear()
+        toolbar.title = "Search"
+        // Set icon only if it's not already the same to reduce invalidations
+        val backIcon = androidx.appcompat.content.res.AppCompatResources.getDrawable(requireContext(), R.drawable.ic_arrow_left)
+        if (toolbar.navigationIcon !== backIcon) {
+            toolbar.navigationIcon = backIcon
+        }
+        toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+
+        // Wire up included search controls inside fragment content via included binding
+        val input = binding.searchBarContent.toolbarSearchInput
+        val filterBtn = binding.searchBarContent.toolbarFilterButton
+        val sortBtn = binding.searchBarContent.toolbarSortButton
+
+        input.addTextChangedListener { text ->
             val query = text.toString().trim()
             viewModel.updateSearchText(query)
         }
+
+        filterBtn.setOnClickListener { viewModel.toggleFilters() }
+        sortBtn.setOnClickListener { showSortDialog() }
     }
 
     private fun setupFilterPanel() {
-        binding.filterButton.setOnClickListener {
-            viewModel.toggleFilters()
-        }
+        // filter toggle is now on toolbar button
 
         // Set up text watchers for year range
         filterBinding.minYearInput.addTextChangedListener { _ ->
@@ -202,11 +220,7 @@ class SearchFragment : Fragment() {
         viewModel.updateLengthRange(range)
     }
 
-    private fun setupSortButton() {
-        binding.sortButton.setOnClickListener {
-            showSortDialog()
-        }
-    }
+    private fun setupSortButton() { /* no-op; handled by toolbar */ }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -217,14 +231,11 @@ class SearchFragment : Fragment() {
                     }
                 }
                 launch {
-                    viewModel.sorting.collectLatest { sorting ->
-                        updateSortButton(sorting)
-                    }
+                    viewModel.sorting.collectLatest { /* toolbar sort button has no text */ }
                 }
                 launch {
                     viewModel.isFiltersExpanded.collectLatest { isExpanded ->
                         binding.filterPanel.isVisible = isExpanded
-                        binding.filterButton.text = if (isExpanded) "Hide Filters" else "Show Filters"
                     }
                 }
                 launch {
@@ -286,10 +297,7 @@ class SearchFragment : Fragment() {
         }
     }
 
-    private fun updateSortButton(sorting: SearchSorting) {
-        val sortingText = "${sorting.criteria.displayName} (${sorting.order.displayName})"
-        binding.sortButton.text = "Sort: $sortingText"
-    }
+    private fun updateSortButton(@Suppress("UNUSED_PARAMETER") sorting: SearchSorting) { /* no-op */ }
 
     private fun showSortDialog() {
         val dialogBinding = DialogSortBinding.inflate(layoutInflater)

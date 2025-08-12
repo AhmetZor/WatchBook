@@ -16,6 +16,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import com.example.watchbook.R
+import com.example.watchbook.MainActivity
 
 @AndroidEntryPoint
 class StampbookFragment : Fragment() {
@@ -38,6 +40,18 @@ class StampbookFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
+        // Toolbar: title WatchBook, back button
+        (requireActivity() as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.apply {
+            title = "WatchBook"
+            setDisplayHomeAsUpEnabled(true)
+        }
+        val toolbar = (requireActivity() as MainActivity).getToolbar()
+        val backIcon = androidx.appcompat.content.res.AppCompatResources.getDrawable(requireContext(), R.drawable.ic_arrow_left)
+        if (toolbar.navigationIcon !== backIcon) {
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_left)
+        }
+        toolbar.setNavigationOnClickListener { requireActivity().onBackPressedDispatcher.onBackPressed() }
+
         setupViewPager()
         setupTabLayout()
         observeCollectionState()
