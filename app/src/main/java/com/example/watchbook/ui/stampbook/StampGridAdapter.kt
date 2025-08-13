@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.example.watchbook.R
 import com.example.watchbook.databinding.ItemMovieStampGridBinding
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.data.local.entity.WatchState
@@ -15,7 +14,10 @@ import timber.log.Timber
 
 class StampGridAdapter(
     private val onMovieClick: (Movie) -> Unit,
-    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null
+    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null,
+    private val onItemLongPress: ((Movie) -> Unit)? = null,
+    private val onItemToggleSelection: ((Movie) -> Unit)? = null,
+    private val isItemSelected: ((Int) -> Boolean)? = null
 ) : ListAdapter<Movie, StampGridAdapter.StampGridViewHolder>(StampDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StampGridViewHolder {
@@ -99,9 +101,23 @@ class StampGridAdapter(
             // Show appropriate stamp based on watch state
             updateStampVisibility(movie.watchState)
             
-            // Set click listener
+            // Selection indicator via alpha
+            val isSelected = isItemSelected?.invoke(movie.id) == true
+            binding.root.alpha = if (isSelected) 0.7f else 1.0f
+
+            // Set click listeners
             binding.root.setOnClickListener {
-                onMovieClick(movie)
+                if (isItemSelected != null && onItemToggleSelection != null && onItemLongPress != null) {
+                    // If selection mode may be active, toggle selection via callback
+                    onItemToggleSelection.invoke(movie)
+                } else {
+                    onMovieClick(movie)
+                }
+            }
+
+            binding.root.setOnLongClickListener {
+                onItemLongPress?.invoke(movie)
+                true
             }
             
             Timber.d("StampGridAdapter: Finished binding ${movie.title}, stamp visibility: ${binding.stampOverlay.visibility}, watch state: ${movie.watchState}")

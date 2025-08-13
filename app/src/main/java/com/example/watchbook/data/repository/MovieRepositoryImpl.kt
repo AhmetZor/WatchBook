@@ -14,7 +14,6 @@ import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.MovieRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import timber.log.Timber
 import javax.inject.Inject
@@ -85,11 +84,9 @@ class MovieRepositoryImpl @Inject constructor(
                 }
             }
             
-            // Trigger refresh of watch state collections
-            if (result) {
-                _refreshTrigger.value = System.currentTimeMillis()
-                Timber.d("Repository: Triggered refresh of watch state collections")
-            }
+            // Trigger refresh of watch state collections for any change, including NONE
+            _refreshTrigger.value = System.currentTimeMillis()
+            Timber.d("Repository: Triggered refresh of watch state collections")
             
             result
         } catch (e: Exception) {
@@ -225,7 +222,41 @@ class MovieRepositoryImpl @Inject constructor(
             val detailsDto = api.movieDetails(movieId)
             val watchState = movieStatusDao.getMovieWatchState(movieId) ?: WatchState.NONE
             val isWatched = watchState == WatchState.WATCHED
-            detailsDto.toDomain(isWatched, watchState)
+            val base = detailsDto.toDomain(isWatched, watchState)
+            // Attach region-specific watch providers if available
+            val providersResponse = try { api.movieWatchProviders(movieId) } catch (_: Exception) { null }
+            val userRegion = java.util.Locale.getDefault().country
+            val regionDto = providersResponse?.results?.get(userRegion)
+            val providers = regionDto?.let { region ->
+                com.example.watchbook.domain.model.WatchProviders(
+                    link = region.link,
+                    flatrate = (region.flatrate ?: emptyList()).map { dto ->
+                        com.example.watchbook.domain.model.WatchProvider(
+                            id = dto.providerId,
+                            name = dto.providerName,
+                            logoPath = dto.logoPath,
+                            displayPriority = dto.displayPriority
+                        )
+                    }.sortedBy { it.displayPriority },
+                    rent = (region.rent ?: emptyList()).map { dto ->
+                        com.example.watchbook.domain.model.WatchProvider(
+                            id = dto.providerId,
+                            name = dto.providerName,
+                            logoPath = dto.logoPath,
+                            displayPriority = dto.displayPriority
+                        )
+                    }.sortedBy { it.displayPriority },
+                    buy = (region.buy ?: emptyList()).map { dto ->
+                        com.example.watchbook.domain.model.WatchProvider(
+                            id = dto.providerId,
+                            name = dto.providerName,
+                            logoPath = dto.logoPath,
+                            displayPriority = dto.displayPriority
+                        )
+                    }.sortedBy { it.displayPriority }
+                )
+            }
+            base.copy(userRegionProviders = providers)
         } catch (e: Exception) {
             Timber.e(e, "Failed to load movie details for ID: $movieId")
             null

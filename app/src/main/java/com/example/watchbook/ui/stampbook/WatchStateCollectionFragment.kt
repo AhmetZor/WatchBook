@@ -7,12 +7,12 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import android.widget.Button
+import android.widget.LinearLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import com.example.watchbook.data.local.entity.WatchState
 import com.example.watchbook.databinding.FragmentWatchStateCollectionBinding
-import com.example.watchbook.ui.stampbook.StampGridAdapter
 import com.example.watchbook.ui.home.HomeViewModel
-import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -26,6 +26,10 @@ class WatchStateCollectionFragment : Fragment() {
     private val homeViewModel: HomeViewModel by activityViewModels()
     private lateinit var movieAdapter: StampGridAdapter
     private var watchState: WatchState = WatchState.NONE
+    private val selectedIds = linkedSetOf<Int>()
+    private lateinit var bottomActionBar: LinearLayout
+    private lateinit var btnMoveToWatched: Button
+    private lateinit var btnRemove: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +50,10 @@ class WatchStateCollectionFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
+        bottomActionBar = binding.root.findViewById(com.example.watchbook.R.id.bottomActionBar)
+        btnMoveToWatched = binding.root.findViewById(com.example.watchbook.R.id.btnMoveToWatched)
+        btnRemove = binding.root.findViewById(com.example.watchbook.R.id.btnRemove)
+
         setupRecyclerView()
         observeMovies()
         observeWatchStateChanges()
@@ -54,12 +62,24 @@ class WatchStateCollectionFragment : Fragment() {
     private fun setupRecyclerView() {
         movieAdapter = StampGridAdapter(
             onMovieClick = { movie ->
-                // Navigate to movie details
                 Timber.d("Movie clicked: ${movie.title}")
             },
             onWatchStateChanged = { movie, newWatchState ->
                 homeViewModel.setMovieWatchState(movie, newWatchState)
-            }
+            },
+            onItemLongPress = { movie ->
+                if (selectedIds.isEmpty()) {
+                    toggleSelection(movie.id)
+                }
+            },
+            onItemToggleSelection = { movie ->
+                if (selectedIds.isNotEmpty()) {
+                    toggleSelection(movie.id)
+                } else {
+                    Timber.d("No selection mode active; normal click handled above")
+                }
+            },
+            isItemSelected = { id -> selectedIds.contains(id) }
         )
         
         binding.recyclerView.apply {
@@ -97,6 +117,7 @@ class WatchStateCollectionFragment : Fragment() {
                     movieAdapter.safeRefreshList(validatedMovies)
                     Timber.d("WatchStateCollectionFragment: Initial load completed with ${validatedMovies.size} movies")
                 }
+                updateBottomBar()
                 Timber.d("WatchStateCollectionFragment: Initial load for $watchState, found ${validatedMovies.size} valid movies out of ${movies.size} total")
             }
         }
@@ -128,6 +149,7 @@ class WatchStateCollectionFragment : Fragment() {
                 // Trigger a refresh of the current watch state collection
                 // This will ensure the list view shows updated stamps
                 refreshMovies()
+                clearSelection()
             }
         }
     }
@@ -170,6 +192,63 @@ class WatchStateCollectionFragment : Fragment() {
             } catch (e: Exception) {
                 Timber.e(e, "Failed to refresh movies for watch state: $watchState")
             }
+        }
+    }
+
+    private fun toggleSelection(movieId: Int) {
+        if (selectedIds.contains(movieId)) selectedIds.remove(movieId) else selectedIds.add(movieId)
+        movieAdapter.refreshAll()
+        updateBottomBar()
+    }
+
+    private fun clearSelection() {
+        if (selectedIds.isNotEmpty()) {
+            selectedIds.clear()
+            movieAdapter.refreshAll()
+            updateBottomBar()
+        }
+    }
+
+    private fun updateBottomBar() {
+        val hasSelection = selectedIds.isNotEmpty()
+        bottomActionBar.visibility = if (hasSelection) View.VISIBLE else View.GONE
+        // Show move-to-watched only for Will Watch tab
+        btnMoveToWatched.visibility = if (hasSelection && watchState == WatchState.WILL_WATCH) View.VISIBLE else View.GONE
+        btnRemove.isEnabled = hasSelection
+        // Attach click listeners
+        btnRemove.setOnClickListener {
+            bulkRemoveSelected()
+        }
+        btnMoveToWatched.setOnClickListener {
+            bulkMoveSelectedToWatched()
+        }
+    }
+
+    private fun bulkRemoveSelected() {
+        if (selectedIds.isEmpty()) return
+        val ids = selectedIds.toList()
+        viewLifecycleOwner.lifecycleScope.launch {
+            ids.forEach { id ->
+                try {
+                    // Set to NONE removes from any list
+                    homeViewModel.setMovieWatchState(com.example.watchbook.domain.model.Movie(id, "", null, null, null, null), WatchState.NONE)
+                } catch (_: Exception) {}
+            }
+            clearSelection()
+        }
+    }
+
+    private fun bulkMoveSelectedToWatched() {
+        if (selectedIds.isEmpty()) return
+        val ids = selectedIds.toList()
+        if (watchState != WatchState.WILL_WATCH) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            ids.forEach { id ->
+                try {
+                    homeViewModel.setMovieWatchState(com.example.watchbook.domain.model.Movie(id, "", null, null, null, null), WatchState.WATCHED)
+                } catch (_: Exception) {}
+            }
+            clearSelection()
         }
     }
     

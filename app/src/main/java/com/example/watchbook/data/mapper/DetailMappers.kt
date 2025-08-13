@@ -1,8 +1,30 @@
 package com.example.watchbook.data.mapper
 
-import com.example.watchbook.data.remote.dto.*
-import com.example.watchbook.domain.model.*
+import com.example.watchbook.data.remote.dto.AuthorDetailsDto
+import com.example.watchbook.data.remote.dto.CastDto
+import com.example.watchbook.data.remote.dto.CreditsResponseDto
+import com.example.watchbook.data.remote.dto.GenreDto
+import com.example.watchbook.data.remote.dto.ImageDto
+import com.example.watchbook.data.remote.dto.ImagesResponseDto
+import com.example.watchbook.data.remote.dto.MovieDetailsDto
+import com.example.watchbook.data.remote.dto.ReviewDto
+import com.example.watchbook.data.remote.dto.ReviewsResponseDto
+import com.example.watchbook.data.remote.dto.VideoDto
+import com.example.watchbook.data.remote.dto.VideosResponseDto
+import com.example.watchbook.data.remote.dto.ProductionCompanyDto
+import com.example.watchbook.domain.model.AuthorDetails
+import com.example.watchbook.domain.model.Cast
+import com.example.watchbook.domain.model.Crew
+import com.example.watchbook.domain.model.Genre
+import com.example.watchbook.domain.model.Image
+import com.example.watchbook.domain.model.MovieCredits
+import com.example.watchbook.domain.model.MovieDetails
+import com.example.watchbook.domain.model.MovieImages
+import com.example.watchbook.domain.model.ProductionCompany
+import com.example.watchbook.domain.model.Review
+import com.example.watchbook.domain.model.Video
 import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.data.remote.dto.CrewDto
 
 // MovieDetails Mapping
 fun MovieDetailsDto.toDomain(isWatched: Boolean = false, watchState: WatchState = WatchState.NONE): MovieDetails {
@@ -14,7 +36,7 @@ fun MovieDetailsDto.toDomain(isWatched: Boolean = false, watchState: WatchState 
         overview = overview,
         releaseDate = releaseDate,
         runtime = runtime,
-        genres = genres.map { it.toDomain() },
+        genres = genres.map { it.toGenreDomain() },
         voteAverage = voteAverage,
         voteCount = voteCount,
         tagline = tagline,
@@ -27,20 +49,21 @@ fun MovieDetailsDto.toDomain(isWatched: Boolean = false, watchState: WatchState 
         video = video,
         homepage = homepage,
         imdbId = imdbId,
-        productionCompanies = productionCompanies.map { it.toDomain() },
+        productionCompanies = productionCompanies.map { it.toProductionCompanyDomain() },
         isWatched = isWatched,
-        watchState = watchState
+        watchState = watchState,
+        originalLanguageCode = originalLanguage
     )
 }
 
-fun GenreDto.toDomain(): Genre {
+fun GenreDto.toGenreDomain(): Genre {
     return Genre(
         id = id,
         name = name
     )
 }
 
-fun ProductionCompanyDto.toDomain(): ProductionCompany {
+fun ProductionCompanyDto.toProductionCompanyDomain(): ProductionCompany {
     return ProductionCompany(
         id = id,
         name = name,
@@ -49,12 +72,14 @@ fun ProductionCompanyDto.toDomain(): ProductionCompany {
     )
 }
 
+// Note: Watch provider DTOs are mapped ad-hoc in the repository to avoid DTO duplication/ambiguity
+
 // Video Mapping
 fun VideosResponseDto.toDomain(): List<Video> {
-    return results.map { it.toDomain() }
+    return results.map { it.toVideoDomain() }
 }
 
-fun VideoDto.toDomain(): Video {
+fun VideoDto.toVideoDomain(): Video {
     return Video(
         id = id,
         key = key,
@@ -70,13 +95,13 @@ fun VideoDto.toDomain(): Video {
 // Images Mapping
 fun ImagesResponseDto.toDomain(): MovieImages {
     return MovieImages(
-        backdrops = backdrops.map { it.toDomain() },
-        logos = logos.map { it.toDomain() },
-        posters = posters.map { it.toDomain() }
+        backdrops = backdrops.map { it.toImageDomain() },
+        logos = logos.map { it.toImageDomain() },
+        posters = posters.map { it.toImageDomain() }
     )
 }
 
-fun ImageDto.toDomain(): Image {
+fun ImageDto.toImageDomain(): Image {
     return Image(
         filePath = filePath,
         aspectRatio = aspectRatio,
@@ -91,12 +116,12 @@ fun ImageDto.toDomain(): Image {
 // Credits Mapping
 fun CreditsResponseDto.toDomain(): MovieCredits {
     return MovieCredits(
-        cast = cast.map { it.toDomain() },
-        crew = crew.map { it.toDomain() }
+        cast = cast.map { it.toCastDomain() },
+        crew = crew.map { it.toCrewDomain() }
     )
 }
 
-fun CastDto.toDomain(): Cast {
+fun CastDto.toCastDomain(): Cast {
     return Cast(
         id = id,
         name = name,
@@ -112,7 +137,7 @@ fun CastDto.toDomain(): Cast {
     )
 }
 
-fun CrewDto.toDomain(): Crew {
+fun CrewDto.toCrewDomain(): Crew {
     return Crew(
         id = id,
         name = name,
@@ -130,10 +155,10 @@ fun CrewDto.toDomain(): Crew {
 
 // Reviews Mapping
 fun ReviewsResponseDto.toDomain(): List<Review> {
-    return results.map { it.toDomain() }
+    return results.map { it.toReviewDomain() }
 }
 
-fun ReviewDto.toDomain(): Review {
+fun ReviewDto.toReviewDomain(): Review {
     return Review(
         id = id,
         author = author,

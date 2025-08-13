@@ -1,7 +1,16 @@
 package com.example.watchbook.data.mapper
 
-import com.example.watchbook.data.remote.dto.*
-import com.example.watchbook.domain.model.*
+import com.example.watchbook.data.remote.dto.DiscoverMovieDto
+import com.example.watchbook.data.remote.dto.GenresResponseDto
+import com.example.watchbook.data.remote.dto.PagedResponseDto
+import com.example.watchbook.data.remote.dto.ProviderDto
+import com.example.watchbook.data.remote.dto.SearchMovieDto
+import com.example.watchbook.data.remote.dto.WatchProvidersResponseDto
+import com.example.watchbook.domain.model.Genre
+import com.example.watchbook.domain.model.Movie
+import com.example.watchbook.domain.model.SearchFilters
+import com.example.watchbook.domain.model.SearchResult
+import com.example.watchbook.domain.model.StreamingProvider
 
 /**
  * Mappers for search-related DTOs to domain models
@@ -47,7 +56,7 @@ fun ProviderDto.toDomain(): StreamingProvider {
 }
 
 fun GenresResponseDto.toDomain(): List<Genre> {
-    return genres.map { it.toDomain() }
+    return genres.map { Genre(it.id, it.name) }
 }
 
 /**

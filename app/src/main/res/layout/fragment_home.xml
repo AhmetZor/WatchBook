@@ -71,7 +71,7 @@
 
     <!-- FAB Menu Items -->
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/fab_menu_profile"
+        android:id="@+id/fab_menu_settings"
         style="@style/Widget.MaterialComponents.Button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -81,9 +81,9 @@
         android:minHeight="48dp"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:text="Profile"
+        android:text="Settings"
         android:textColor="#FFFFFF"
-        app:icon="@drawable/ic_person"
+        app:icon="@drawable/ic_settings"
         app:iconTint="#FFFFFF"
         app:iconGravity="textStart"
         app:iconPadding="8dp"

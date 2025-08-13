@@ -1,22 +1,35 @@
 package com.example.watchbook.ui.home
 
 
+import android.annotation.SuppressLint
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import com.example.watchbook.databinding.ItemMovieUnifiedBinding
-import androidx.core.view.isVisible
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import com.example.watchbook.domain.model.Movie
-import com.example.watchbook.utils.MovieDiffUtil
+import com.example.watchbook.ui.components.FullScreenMovieCardManager
+import com.example.watchbook.utils.HapticUtils
 import com.example.watchbook.utils.ImageLoader
+import com.example.watchbook.utils.MovieDiffUtil
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.sqrt
+import timber.log.Timber
 
 class MovieListAdapter(
     private val onClick: (Movie) -> Unit,
+    private val fullScreenManager: FullScreenMovieCardManager? = null,
+    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null
 ) : PagingDataAdapter<Movie, MovieListAdapter.MovieViewHolder>(MovieDiffUtil) {
     
     private var recyclerView: RecyclerView? = null
+    // Optimistic overrides for immediate badge update after swipe
+    private val pendingWatchStates: MutableMap<Int, WatchState> = mutableMapOf()
     
     init {
         timber.log.Timber.d("MovieListAdapter created")
@@ -58,27 +71,7 @@ class MovieListAdapter(
         }
     }
 
-    /**
-     * Optimistically update the watched badge for a specific movie
-     */
-    fun updateMovieWatchedStatusOptimistic(movieId: Int, newWatchedState: Boolean) {
-        recyclerView?.let { rv ->
-            // Find the currently visible ViewHolder for this movie
-            for (i in 0 until rv.childCount) {
-                val child = rv.getChildAt(i)
-                val viewHolder = rv.getChildViewHolder(child) as? MovieViewHolder
-                if (viewHolder != null) {
-                    val position = viewHolder.bindingAdapterPosition
-                    val movie = getItem(position)
-                    if (position != RecyclerView.NO_POSITION && 
-                        movie != null && 
-                        movie.id == movieId) {
-                        return
-                    }
-                }
-            }
-        }
-    }
+    // Removed unused optimistic update method; watched state is reflected via payloads and dataset updates
 
     inner class MovieViewHolder(private val binding: ItemMovieUnifiedBinding) : RecyclerView.ViewHolder(binding.root) {
         private val poster = binding.moviePoster
@@ -86,7 +79,14 @@ class MovieListAdapter(
         private val movieOverview = binding.movieOverview
         private val movieReleaseDate = binding.movieReleaseDate
         private val watchedBadge = binding.watchedIndicator
+        // Long press detection
+        private val longPressHandler = Handler(Looper.getMainLooper())
+        private var longPressRunnable: Runnable? = null
+        private var isLongPressActive = false
+        private var initialTouchX = 0f
+        private var initialTouchY = 0f
 
+        @SuppressLint("ClickableViewAccessibility")
         fun bind(movie: Movie) {
 
             // Set movie data
@@ -103,8 +103,88 @@ class MovieListAdapter(
             // Click listeners
             itemView.setOnClickListener { onClick(movie) }
 
-            // Update watched badge based on watch state
-            updateWatchedBadge(movie.watchState)
+            // Update watched badge based on watch state (with optimistic override)
+            val derivedState = pendingWatchStates[movie.id] ?: movie.watchState
+            updateWatchedBadge(derivedState)
+            if (pendingWatchStates[movie.id] == movie.watchState) {
+                pendingWatchStates.remove(movie.id)
+            }
+
+            // Long press touch handling for full-screen card
+            itemView.setOnTouchListener { _, event ->
+                when (event.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        initialTouchX = event.rawX
+                        initialTouchY = event.rawY
+                        isLongPressActive = false
+
+                        longPressRunnable = Runnable {
+                            isLongPressActive = true
+                            Timber.d("List long press detected on ${movie.title} - starting seamless interaction")
+                            HapticUtils.performStrongVibration(itemView.context)
+                            itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                            fullScreenManager?.startSeamlessInteraction(
+                                movie = movie,
+                                initialTouchX = initialTouchX,
+                                initialTouchY = initialTouchY,
+                                sourceView = itemView,
+                                onWatchStateChanged = { clickedMovie, watchState ->
+                                    onWatchStateChanged?.invoke(clickedMovie, watchState)
+                                    // Optimistically update UI
+                                    pendingWatchStates[clickedMovie.id] = watchState
+                                    updateWatchedBadge(watchState)
+                                },
+                                onCardClicked = { clickedMovie ->
+                                    onClick(clickedMovie)
+                                }
+                            )
+                        }
+                        longPressHandler.postDelayed(longPressRunnable!!, 600)
+                        false
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        if (isLongPressActive) {
+                            itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                            fullScreenManager?.handleTouchMove(event.rawX, event.rawY)
+                            true
+                        } else {
+                            val deltaX = abs(event.rawX - initialTouchX)
+                            val deltaY = abs(event.rawY - initialTouchY)
+                            val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
+                            if (distance > 50f) {
+                                longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                                longPressRunnable = null
+                            }
+                            false
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        if (isLongPressActive) {
+                            itemView.parent?.requestDisallowInterceptTouchEvent(false)
+                            fullScreenManager?.handleTouchUp(event.rawX, event.rawY)
+                            isLongPressActive = false
+                            true
+                        } else {
+                            longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                            longPressRunnable = null
+                            false
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        if (isLongPressActive) {
+                            itemView.parent?.requestDisallowInterceptTouchEvent(false)
+                            fullScreenManager?.handleTouchCancel()
+                            isLongPressActive = false
+                            true
+                        } else {
+                            longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                            longPressRunnable = null
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            }
         }
         
         fun bindWatchStateOnly(watchState: com.example.watchbook.data.local.entity.WatchState) {

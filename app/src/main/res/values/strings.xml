@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">WatchBook</string>
+    <string name="read_full_review">Read full review</string>
+    <string name="read_less">Show less</string>
     <string name="poster">Poster</string>
     <string name="retry">Retry</string>
     <!-- TODO: Remove or change this placeholder text -->

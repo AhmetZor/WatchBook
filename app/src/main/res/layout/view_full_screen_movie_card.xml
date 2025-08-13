@@ -39,6 +39,28 @@
                 android:layout_height="match_parent"
                 android:background="@drawable/gradient_bottom_overlay"/>
 
+            <!-- Full-screen hue fade overlays (hidden by default) -->
+            <View
+                android:id="@+id/leftEdgeOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/edge_fade_left_watched"
+                android:alpha="0.0" />
+
+            <View
+                android:id="@+id/rightEdgeOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/edge_fade_right_willwatch"
+                android:alpha="0.0" />
+
+            <View
+                android:id="@+id/bottomEdgeOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/edge_fade_bottom_notinterested"
+                android:alpha="0.0" />
+
             <!-- Poster info overlay (title, meta, genres) -->
             <LinearLayout
                 android:id="@+id/posterInfo"
@@ -125,14 +147,6 @@
                 android:orientation="vertical"
                 android:gravity="center"
                 android:alpha="0.0">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="✅"
-                    android:textSize="48sp"
-                    android:textColor="@android:color/white" />
-
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -151,14 +165,6 @@
                 android:orientation="vertical"
                 android:gravity="center"
                 android:alpha="0.0">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="👀"
-                    android:textSize="48sp"
-                    android:textColor="@android:color/white" />
-
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -177,14 +183,6 @@
                 android:orientation="vertical"
                 android:gravity="center"
                 android:alpha="0.0">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🚫"
-                    android:textSize="48sp"
-                    android:textColor="@android:color/white" />
-
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

@@ -18,10 +18,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -43,20 +43,25 @@ class HomeViewModel @Inject constructor(
     // All available categories
     val categories = MovieCategory.getAll()
 
-    // State for tracking different watch states
-    private val _watchedMovieIds = MutableStateFlow<Set<Int>>(emptySet())
-    private val _willWatchMovieIds = MutableStateFlow<Set<Int>>(emptySet())
-    private val _notInterestedMovieIds = MutableStateFlow<Set<Int>>(emptySet())
-    
-    val watchedMovieIds: StateFlow<Set<Int>> = _watchedMovieIds.asStateFlow()
-    val willWatchMovieIds: StateFlow<Set<Int>> = _willWatchMovieIds.asStateFlow()
-    val notInterestedMovieIds: StateFlow<Set<Int>> = _notInterestedMovieIds.asStateFlow()
+    // State for tracking different watch states (reactive from Room)
+    val watchedMovieIds: StateFlow<Set<Int>> =
+        repo.getMovieIdsByWatchState(WatchState.WATCHED)
+            .map { it.toSet() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val willWatchMovieIds: StateFlow<Set<Int>> =
+        repo.getMovieIdsByWatchState(WatchState.WILL_WATCH)
+            .map { it.toSet() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val notInterestedMovieIds: StateFlow<Set<Int>> =
+        repo.getMovieIdsByWatchState(WatchState.NOT_INTERESTED)
+            .map { it.toSet() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     
     // Combined state for all marked movies
     val allMarkedMovieIds: StateFlow<Set<Int>> = combine(
-        _watchedMovieIds,
-        _willWatchMovieIds,
-        _notInterestedMovieIds
+        watchedMovieIds,
+        willWatchMovieIds,
+        notInterestedMovieIds
     ) { watched, willWatch, notInterested ->
         watched + willWatch + notInterested
     }.stateIn(
@@ -84,6 +89,8 @@ class HomeViewModel @Inject constructor(
     private var savedGridScrollOffset: Int = 0
     private var savedGridScrollY: Int = 0
     private val sectionHorizontalScroll: MutableMap<MovieCategory, Pair<Int, Int>> = mutableMapOf()
+    // Per-category list LayoutManager state for list mode
+    private val listLayoutManagerStates: MutableMap<MovieCategory, android.os.Parcelable?> = mutableMapOf()
 
 
 
@@ -101,26 +108,7 @@ class HomeViewModel @Inject constructor(
         // Load sections once for grid view
         loadMovieSections()
         
-        // Initialize watched movie IDs without active collection (like SearchViewModel)
-        // The PagingSource will fetch fresh watched IDs for each page
-        viewModelScope.launch {
-            try {
-                val watchedIds = repo.getMovieIdsByWatchState(WatchState.WATCHED).first()
-                val willWatchIds = repo.getMovieIdsByWatchState(WatchState.WILL_WATCH).first()
-                val notInterestedIds = repo.getMovieIdsByWatchState(WatchState.NOT_INTERESTED).first()
-                
-                _watchedMovieIds.value = watchedIds.toSet()
-                _willWatchMovieIds.value = willWatchIds.toSet()
-                _notInterestedMovieIds.value = notInterestedIds.toSet()
-                
-                Timber.d("Initialized watch state IDs - Watched: ${watchedIds.size}, Will Watch: ${willWatchIds.size}, Not Interested: ${notInterestedIds.size}")
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to initialize watch state IDs")
-                _watchedMovieIds.value = emptySet()
-                _willWatchMovieIds.value = emptySet()
-                _notInterestedMovieIds.value = emptySet()
-            }
-        }
+        // Watch-state IDs are now observed reactively; no one-time initialization needed
         
         // Preload genres once and cache as map
         viewModelScope.launch {
@@ -177,50 +165,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 Timber.d("HomeViewModel: Setting watch state for ${movie.title} (ID: ${movie.id}) to $watchState")
-                val success = repo.setMovieWatchState(movie.id, watchState)
-                if (success) {
-                    Timber.d("HomeViewModel: Successfully set ${movie.title} to $watchState")
-                    
-                    // Update local state
-                    val currentWatchedIds = _watchedMovieIds.value.toMutableSet()
-                    val currentWillWatchIds = _willWatchMovieIds.value.toMutableSet()
-                    val currentNotInterestedIds = _notInterestedMovieIds.value.toMutableSet()
-
-                    when (watchState) {
-                        WatchState.WATCHED -> {
-                            currentWatchedIds.add(movie.id)
-                            currentWillWatchIds.remove(movie.id)
-                            currentNotInterestedIds.remove(movie.id)
-                        }
-                        WatchState.WILL_WATCH -> {
-                            currentWatchedIds.remove(movie.id)
-                            currentWillWatchIds.add(movie.id)
-                            currentNotInterestedIds.remove(movie.id)
-                        }
-                        WatchState.NOT_INTERESTED -> {
-                            currentWatchedIds.remove(movie.id)
-                            currentWillWatchIds.remove(movie.id)
-                            currentNotInterestedIds.add(movie.id)
-                        }
-                        WatchState.NONE -> {
-                            currentWatchedIds.remove(movie.id)
-                            currentWillWatchIds.remove(movie.id)
-                            currentNotInterestedIds.remove(movie.id)
-                        }
-                    }
-                    _watchedMovieIds.value = currentWatchedIds
-                    _willWatchMovieIds.value = currentWillWatchIds
-                    _notInterestedMovieIds.value = currentNotInterestedIds
-                    Timber.d("HomeViewModel: Updated local watched movie IDs: ${currentWatchedIds.size} movies")
-                    
-                    // Avoid reloading all sections; UI binds stamp from in-memory sets
-                    
-                    // Trigger a refresh of watch state collections to update list views
-                    repo.refreshWatchStateCollections()
-                    Timber.d("HomeViewModel: Triggered refresh of watch state collections via repository")
-                } else {
-                    Timber.w("HomeViewModel: Failed to set ${movie.title} to $watchState")
-                }
+                repo.setMovieWatchState(movie.id, watchState)
             } catch (e: Exception) {
                 Timber.e(e, "HomeViewModel: Error setting watch state for ${movie.title}")
             }
@@ -233,34 +178,7 @@ class HomeViewModel @Inject constructor(
     fun toggleWatchedStatus(movie: Movie) {
         viewModelScope.launch {
             try {
-                val newStatus = repo.toggleWatchedStatus(movie.id)
-                Timber.d("Toggled watched status for ${movie.title}: $newStatus")
-                
-                // Manually update local state (like SearchViewModel approach)
-                val currentWatchedIds = _watchedMovieIds.value.toMutableSet()
-                val currentWillWatchIds = _willWatchMovieIds.value.toMutableSet()
-                val currentNotInterestedIds = _notInterestedMovieIds.value.toMutableSet()
-
-                if (newStatus) {
-                    currentWatchedIds.add(movie.id)
-                    currentWillWatchIds.remove(movie.id)
-                    currentNotInterestedIds.remove(movie.id)
-                } else {
-                    currentWatchedIds.remove(movie.id)
-                    currentWillWatchIds.remove(movie.id)
-                    currentNotInterestedIds.remove(movie.id)
-                }
-                _watchedMovieIds.value = currentWatchedIds
-                _willWatchMovieIds.value = currentWillWatchIds
-                _notInterestedMovieIds.value = currentNotInterestedIds
-                
-                Timber.d("Updated local watched movie IDs: ${currentWatchedIds.size} movies")
-                
-                // Avoid reloading all sections; UI binds stamp from in-memory sets
-                
-                // Trigger a refresh of watch state collections to update list views
-                repo.refreshWatchStateCollections()
-                Timber.d("HomeViewModel: Triggered refresh of watch state collections via repository")
+                repo.toggleWatchedStatus(movie.id)
             } catch (e: Exception) {
                 Timber.e(e, "Failed to toggle watched status for ${movie.title}")
             }
@@ -269,15 +187,15 @@ class HomeViewModel @Inject constructor(
     
     /** Check if a movie is watched */
     fun isMovieWatched(movieId: Int): Boolean {
-        return _watchedMovieIds.value.contains(movieId)
+        return watchedMovieIds.value.contains(movieId)
     }
 
     /** Get the current watch state for a movie id using the in-memory sets */
     fun getCurrentWatchState(movieId: Int): WatchState {
         return when {
-            _watchedMovieIds.value.contains(movieId) -> WatchState.WATCHED
-            _willWatchMovieIds.value.contains(movieId) -> WatchState.WILL_WATCH
-            _notInterestedMovieIds.value.contains(movieId) -> WatchState.NOT_INTERESTED
+            watchedMovieIds.value.contains(movieId) -> WatchState.WATCHED
+            willWatchMovieIds.value.contains(movieId) -> WatchState.WILL_WATCH
+            notInterestedMovieIds.value.contains(movieId) -> WatchState.NOT_INTERESTED
             else -> WatchState.NONE
         }
     }
@@ -342,6 +260,16 @@ class HomeViewModel @Inject constructor(
     fun getSectionHorizontalScroll(category: MovieCategory): Pair<Int, Int> =
         sectionHorizontalScroll[category] ?: (0 to 0)
     
+
+    /** Save list-mode LayoutManager state for a category page */
+    fun saveListLayoutManagerState(category: MovieCategory, state: android.os.Parcelable?) {
+        listLayoutManagerStates[category] = state
+        Timber.d("Saved list LM state for ${category.displayName}: ${state != null}")
+    }
+
+    /** Get saved list-mode LayoutManager state for a category page */
+    fun getSavedListLayoutManagerState(category: MovieCategory): android.os.Parcelable? =
+        listLayoutManagerStates[category]
 
     
     /** Load movie sections for grid view */

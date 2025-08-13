@@ -1,21 +1,31 @@
 package com.example.watchbook.ui.search
 
+import android.annotation.SuppressLint
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.example.watchbook.domain.model.Movie
-import com.example.watchbook.utils.MovieDiffUtil
-import com.example.watchbook.utils.ImageLoader
 import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.databinding.ItemMovieUnifiedBinding
+import com.example.watchbook.domain.model.Movie
+import com.example.watchbook.ui.components.FullScreenMovieCardManager
+import com.example.watchbook.utils.HapticUtils
+import com.example.watchbook.utils.ImageLoader
+import com.example.watchbook.utils.MovieDiffUtil
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.sqrt
+import timber.log.Timber
 
 class SearchMoviesAdapter(
     private val onMovieClick: (Movie) -> Unit,
-    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null
+    private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null,
+    private val fullScreenManager: FullScreenMovieCardManager? = null
 ) : PagingDataAdapter<Movie, SearchMoviesAdapter.MovieViewHolder>(MovieDiffUtil) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
@@ -40,7 +50,14 @@ class SearchMoviesAdapter(
         private val overview: TextView = binding.movieOverview
         private val releaseDate: TextView = binding.movieReleaseDate
         private val watchedIndicator: ImageView = binding.watchedIndicator
+        // Long press detection
+        private val longPressHandler = Handler(Looper.getMainLooper())
+        private var longPressRunnable: Runnable? = null
+        private var isLongPressActive = false
+        private var initialTouchX = 0f
+        private var initialTouchY = 0f
 
+        @SuppressLint("ClickableViewAccessibility")
         fun bind(movie: Movie) {
             title.text = movie.title
             overview.text = movie.overview ?: "No overview available"
@@ -61,6 +78,79 @@ class SearchMoviesAdapter(
             // Handle watched indicator click
             watchedIndicator.setOnClickListener {
                 onWatchStateChanged?.invoke(movie, WatchState.WATCHED)
+            }
+
+            // Long press touch handling for full-screen card
+            binding.root.setOnTouchListener { view, event ->
+                when (event.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        initialTouchX = event.rawX
+                        initialTouchY = event.rawY
+                        isLongPressActive = false
+
+                        longPressRunnable = Runnable {
+                            isLongPressActive = true
+                            Timber.d("Search long press detected on ${movie.title} - starting seamless interaction")
+                            HapticUtils.performStrongVibration(itemView.context)
+                            itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                            fullScreenManager?.startSeamlessInteraction(
+                                movie = movie,
+                                initialTouchX = initialTouchX,
+                                initialTouchY = initialTouchY,
+                                sourceView = itemView,
+                                onWatchStateChanged = { clickedMovie, watchState ->
+                                    onWatchStateChanged?.invoke(clickedMovie, watchState)
+                                },
+                                onCardClicked = { clickedMovie ->
+                                    onMovieClick(clickedMovie)
+                                }
+                            )
+                        }
+                        longPressHandler.postDelayed(longPressRunnable!!, 600)
+                        false
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        if (isLongPressActive) {
+                            itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                            fullScreenManager?.handleTouchMove(event.rawX, event.rawY)
+                            true
+                        } else {
+                            val deltaX = abs(event.rawX - initialTouchX)
+                            val deltaY = abs(event.rawY - initialTouchY)
+                            val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
+                            if (distance > 50f) {
+                                longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                                longPressRunnable = null
+                            }
+                            false
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        if (isLongPressActive) {
+                            itemView.parent?.requestDisallowInterceptTouchEvent(false)
+                            fullScreenManager?.handleTouchUp(event.rawX, event.rawY)
+                            isLongPressActive = false
+                            true
+                        } else {
+                            longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                            longPressRunnable = null
+                            false
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        if (isLongPressActive) {
+                            itemView.parent?.requestDisallowInterceptTouchEvent(false)
+                            fullScreenManager?.handleTouchCancel()
+                            isLongPressActive = false
+                            true
+                        } else {
+                            longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                            longPressRunnable = null
+                            false
+                        }
+                    }
+                    else -> false
+                }
             }
         }
 

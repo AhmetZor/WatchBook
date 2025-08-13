@@ -3,9 +3,6 @@ package com.example.watchbook.ui.detail
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.example.watchbook.databinding.ItemReviewBinding
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -61,16 +58,29 @@ class ReviewsAdapter : ListAdapter<Review, ReviewsAdapter.ReviewViewHolder>(Revi
                 ratingContainer.visibility = View.GONE
             }
             
-            // Handle content expansion
-            if (isExpanded || review.content.length <= 200) {
+            // Handle content expansion with max lines consistent with layout (4 lines)
+            if (isExpanded) {
                 reviewContent.text = review.content
-                readMoreButton.visibility = View.GONE
-            } else {
-                reviewContent.text = review.getShortContent(200)
+                reviewContent.maxLines = Integer.MAX_VALUE
+                reviewContent.ellipsize = null
                 readMoreButton.visibility = View.VISIBLE
+                readMoreButton.text = "Show less"
                 readMoreButton.setOnClickListener {
-                    expandedItems.add(review.id)
+                    expandedItems.remove(review.id)
                     notifyItemChanged(bindingAdapterPosition)
+                }
+            } else {
+                reviewContent.text = review.getShortContent(280)
+                reviewContent.maxLines = 4
+                reviewContent.ellipsize = android.text.TextUtils.TruncateAt.END
+                val isLong = review.content.length > 280
+                readMoreButton.visibility = if (isLong) View.VISIBLE else View.GONE
+                if (isLong) {
+                    readMoreButton.text = "Read full review"
+                    readMoreButton.setOnClickListener {
+                        expandedItems.add(review.id)
+                        notifyItemChanged(bindingAdapterPosition)
+                    }
                 }
             }
         }

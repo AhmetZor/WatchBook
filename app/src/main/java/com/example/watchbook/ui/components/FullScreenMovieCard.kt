@@ -64,24 +64,37 @@ class FullScreenMovieCard @JvmOverloads constructor(
                 binding.leftHint.alpha = normalizedDistance
                 binding.rightHint.alpha = 0f
                 binding.bottomHint.alpha = 0f
+                // Full-screen hue fade responsiveness (left)
+                binding.leftEdgeOverlay.alpha = normalizedDistance
+                binding.rightEdgeOverlay.alpha = 0f
+                binding.bottomEdgeOverlay.alpha = 0f
             }
             abs(deltaX) > abs(deltaY) && deltaX > 80f -> { // require more horizontal intent for right
                 // Dragging right (Will Watch)
                 binding.leftHint.alpha = 0f
                 binding.rightHint.alpha = normalizedDistance
                 binding.bottomHint.alpha = 0f
+                binding.leftEdgeOverlay.alpha = 0f
+                binding.rightEdgeOverlay.alpha = normalizedDistance
+                binding.bottomEdgeOverlay.alpha = 0f
             }
             deltaY > 220f -> { // dramatically harder to trigger "Not Interested"
                 // Dragging down (Not Interested)
                 binding.leftHint.alpha = 0f
                 binding.rightHint.alpha = 0f
                 binding.bottomHint.alpha = normalizedDistance
+                binding.leftEdgeOverlay.alpha = 0f
+                binding.rightEdgeOverlay.alpha = 0f
+                binding.bottomEdgeOverlay.alpha = normalizedDistance
             }
             else -> {
                 // Near center
                 binding.leftHint.alpha = 0f
                 binding.rightHint.alpha = 0f
                 binding.bottomHint.alpha = 0f
+                binding.leftEdgeOverlay.alpha = 0f
+                binding.rightEdgeOverlay.alpha = 0f
+                binding.bottomEdgeOverlay.alpha = 0f
             }
         }
         
@@ -204,10 +217,13 @@ class FullScreenMovieCard @JvmOverloads constructor(
                     .setDuration(200)
                     .start()
                 
-                // Hide all hints
+                // Hide all hints and overlays
                 binding.leftHint.alpha = 0f
                 binding.rightHint.alpha = 0f
                 binding.bottomHint.alpha = 0f
+                binding.leftEdgeOverlay.alpha = 0f
+                binding.rightEdgeOverlay.alpha = 0f
+                binding.bottomEdgeOverlay.alpha = 0f
             }
             .start()
     }

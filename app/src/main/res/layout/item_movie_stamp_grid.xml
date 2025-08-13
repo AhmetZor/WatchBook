@@ -36,6 +36,16 @@
             android:alpha="0.85"
             android:contentDescription="Watch state stamp" />
 
+        <!-- Selection overlay (shown in multi-select mode) -->
+        <View
+            android:id="@+id/selectionOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:background="?attr/colorPrimary"
+            android:alpha="0.18"
+            android:visibility="gone" />
+
         <!-- Hidden title for adapter compatibility -->
         <TextView
             android:id="@+id/movieTitle"

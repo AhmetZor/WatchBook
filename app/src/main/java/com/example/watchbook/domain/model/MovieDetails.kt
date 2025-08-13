@@ -25,7 +25,9 @@ data class MovieDetails(
     val imdbId: String?,
     val productionCompanies: List<ProductionCompany>,
     val isWatched: Boolean = false,
-    val watchState: WatchState = WatchState.NONE
+    val watchState: WatchState = WatchState.NONE,
+    val originalLanguageCode: String = originalLanguage,
+    val userRegionProviders: WatchProviders? = null
 )
 
 data class Genre(
@@ -38,4 +40,18 @@ data class ProductionCompany(
     val name: String,
     val logoPath: String?,
     val originCountry: String
+)
+
+data class WatchProviders(
+    val link: String?,
+    val flatrate: List<WatchProvider>,
+    val rent: List<WatchProvider>,
+    val buy: List<WatchProvider>
+)
+
+data class WatchProvider(
+    val id: Int,
+    val name: String,
+    val logoPath: String?,
+    val displayPriority: Int
 )

@@ -22,7 +22,8 @@ data class DetailUiState(
     val selectedBottomTab: DetailBottomTab = DetailBottomTab.RELATED,
     val isOverviewExpanded: Boolean = false,
     val isLoading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val isTrailerPlaying: Boolean = false
 ) {
     val mainTrailer: Video?
         get() = videos.find { it.isTrailer() && it.isYouTube() && it.official }
@@ -72,8 +73,8 @@ class DetailViewModel @Inject constructor(
                         videos = videos,
                         images = images,
                         credits = credits,
-                        similarMovies = similarMovies.take(10), // Limit similar movies
-                        reviews = reviews.take(5), // Limit reviews
+                        similarMovies = similarMovies, // No limit
+                        reviews = reviews, // No limit on reviews
                         isLoading = false
                     )
                     
@@ -96,19 +97,22 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun toggleWatchedStatus() {
+    fun setWatchState(watchState: com.example.watchbook.data.local.entity.WatchState) {
         val currentState = _state.value
-        val movieDetails = currentState.movieDetails ?: return
-        
+        val details = currentState.movieDetails ?: return
+
         viewModelScope.launch {
             try {
-                val newStatus = repository.toggleWatchedStatus(movieDetails.id)
+                repository.setMovieWatchState(details.id, watchState)
                 _state.value = currentState.copy(
-                    movieDetails = movieDetails.copy(isWatched = newStatus)
+                    movieDetails = details.copy(
+                        isWatched = (watchState == com.example.watchbook.data.local.entity.WatchState.WATCHED),
+                        watchState = watchState
+                    )
                 )
-                Timber.d("Toggled watched status for ${movieDetails.title}: $newStatus")
+                Timber.d("Set watch state for ${details.title} to $watchState")
             } catch (e: Exception) {
-                Timber.e(e, "Failed to toggle watched status for ${movieDetails.title}")
+                Timber.e(e, "Failed to set watch state for ${details.title}")
             }
         }
     }
@@ -119,5 +123,13 @@ class DetailViewModel @Inject constructor(
 
     fun toggleOverviewExpansion() {
         _state.value = _state.value.copy(isOverviewExpanded = !_state.value.isOverviewExpanded)
+    }
+
+    fun playTrailer() {
+        _state.value = _state.value.copy(isTrailerPlaying = true)
+    }
+
+    fun stopTrailer() {
+        _state.value = _state.value.copy(isTrailerPlaying = false)
     }
 }

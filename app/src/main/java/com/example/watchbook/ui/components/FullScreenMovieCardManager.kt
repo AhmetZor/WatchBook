@@ -166,7 +166,7 @@ class FullScreenMovieCardManager(
         }
 
         // Enable direct swipe interactions on the card after it's shown
-        overlayBinding?.fullScreenCard?.setOnTouchListener { _, event ->
+        overlayBinding?.fullScreenCard?.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // Start a new drag session relative to this touch

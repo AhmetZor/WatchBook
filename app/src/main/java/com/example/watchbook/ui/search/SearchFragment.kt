@@ -1,11 +1,9 @@
 package com.example.watchbook.ui.search
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
@@ -17,7 +15,6 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.paging.LoadState
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.R
 import com.example.watchbook.MainActivity
 import com.example.watchbook.databinding.FragmentSearchBinding
@@ -25,12 +22,9 @@ import com.example.watchbook.databinding.LayoutSearchFiltersBinding
 import com.example.watchbook.databinding.DialogSortBinding
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.ui.common.LoadStateAdapter
+import com.example.watchbook.ui.components.FullScreenMovieCardManager
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.progressindicator.CircularProgressIndicator
-import com.google.android.material.textfield.TextInputEditText
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -39,9 +33,10 @@ import timber.log.Timber
 @AndroidEntryPoint
 class SearchFragment : Fragment() {
 
-    // Navigation args removed for now due to compilation issues
+    private val args: SearchFragmentArgs by navArgs()
     private val viewModel: SearchViewModel by viewModels()
     private lateinit var searchAdapter: SearchMoviesAdapter
+    private lateinit var fullScreenManager: FullScreenMovieCardManager
 
     // ViewBinding
     private var _binding: FragmentSearchBinding? = null
@@ -64,20 +59,57 @@ class SearchFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
+        // Initialize full-screen manager on the Activity root, so overlay can appear above toolbar
+        val activityRoot = requireActivity().findViewById<ViewGroup>(android.R.id.content)
+        fullScreenManager = FullScreenMovieCardManager(requireContext(), activityRoot)
+        // Provide a simple genre resolver using SearchViewModel's availableGenres
+        activityRoot.setTag(com.example.watchbook.R.id.tag_genre_resolver, { ids: List<Int> ->
+            val all = viewModel.availableGenres.value
+            val names = ids.mapNotNull { id -> all.firstOrNull { it.id == id }?.name }
+            if (names.isNotEmpty()) names.take(3).joinToString(", ") else ""
+        })
+
         setupAdapter()
         setupRecyclerView()
         setupSearchInput()
         setupFilterPanel()
         observeViewModel()
 
-        // Handle navigation arguments - removed for now since args are causing issues
+        // Apply any pre-selected filters passed via navigation
+        handlePreSelectedFilters()
     }
 
     override fun onDestroyView() {
         // Do not reset the toolbar here; Home will reconfigure in its onResume
         super.onDestroyView()
+        if (this::fullScreenManager.isInitialized) {
+            fullScreenManager.destroy()
+        }
         _binding = null
         _filterBinding = null
+    }
+
+    private fun handlePreSelectedFilters() {
+        val preSelectedYear = args.preSelectedYear
+        val preSelectedGenreName = args.preSelectedGenre
+
+        if (preSelectedYear != -1) {
+            Timber.d("Applying pre-selected year from args: $preSelectedYear")
+            applyYearFilter(preSelectedYear)
+        }
+
+        if (!preSelectedGenreName.isNullOrBlank()) {
+            Timber.d("Applying pre-selected genre from args: $preSelectedGenreName")
+            viewLifecycleOwner.lifecycleScope.launch {
+                val availableGenres = viewModel.getAvailableGenres()
+                val matched = availableGenres.firstOrNull { it.name.equals(preSelectedGenreName, ignoreCase = true) }
+                if (matched != null) {
+                    viewModel.addGenreFilter(matched.id)
+                } else {
+                    Timber.w("Pre-selected genre not found among available genres: $preSelectedGenreName")
+                }
+            }
+        }
     }
 
     private fun applyYearFilter(year: Int) {
@@ -108,7 +140,8 @@ class SearchFragment : Fragment() {
 
         searchAdapter = SearchMoviesAdapter(
             onMovieClick = movieClickHandler,
-            onWatchStateChanged = watchStateChangedHandler
+            onWatchStateChanged = watchStateChangedHandler,
+            fullScreenManager = fullScreenManager
         )
     }
 

@@ -6,7 +6,6 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.databinding.ItemMovieStampGridBinding
@@ -27,6 +26,9 @@ class HorizontalMovieAdapter(
     private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null,
     private val getWatchState: (Int) -> WatchState
 ) : ListAdapter<Movie, HorizontalMovieAdapter.MovieViewHolder>(MovieDiffUtil) {
+
+    // Optimistic UI overrides so stamp updates immediately after swipe
+    private val pendingWatchStates: MutableMap<Int, WatchState> = mutableMapOf()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
         val binding = ItemMovieStampGridBinding.inflate(
@@ -82,9 +84,14 @@ class HorizontalMovieAdapter(
                 onClick(movie)
             }
 
-            // Show/hide stamp overlay based on up-to-date watch state
-            val derivedState = getWatchState(movie.id)
+            // Show/hide stamp overlay based on up-to-date watch state (use optimistic override if present)
+            val flowState = getWatchState(movie.id)
+            val derivedState = pendingWatchStates[movie.id] ?: flowState
             updateStampVisibility(derivedState)
+            // If optimistic state converged with flow, drop the override
+            if (pendingWatchStates[movie.id] == flowState) {
+                pendingWatchStates.remove(movie.id)
+            }
             
             // Long press touch handling
             itemView.setOnTouchListener { _, event ->
@@ -113,6 +120,9 @@ class HorizontalMovieAdapter(
                                         Timber.d("FullScreenMovieCardManager: ${clickedMovie.title} marked as $watchState")
                                         // Propagate the watch state change to the ViewModel
                                         onWatchStateChanged?.invoke(clickedMovie, watchState)
+                                        // Optimistically update UI immediately
+                                        pendingWatchStates[clickedMovie.id] = watchState
+                                        updateStampVisibility(watchState)
                                         when (watchState) {
                                             WatchState.WATCHED -> { Timber.d("Movie ${clickedMovie.title} marked as Watched") }
                                             WatchState.WILL_WATCH -> { Timber.d("Movie ${clickedMovie.title} marked as Will Watch") }
@@ -127,8 +137,8 @@ class HorizontalMovieAdapter(
                                 )
                         }
                         
-                        // Schedule long press detection (1 second delay)
-                        longPressHandler.postDelayed(longPressRunnable!!, 1000)
+                        // Schedule long press detection (reduced delay)
+                        longPressHandler.postDelayed(longPressRunnable!!, 600)
                         false // Don't consume the event yet
                     }
                     android.view.MotionEvent.ACTION_MOVE -> {

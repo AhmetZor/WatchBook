@@ -19,7 +19,6 @@ import com.example.watchbook.databinding.FragmentHomeBinding
 import com.example.watchbook.databinding.FragmentHomeSectionsBinding
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
-import com.example.watchbook.ui.common.LoadStateAdapter
 import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
@@ -74,6 +73,9 @@ class HomeFragment : Fragment() {
         setupClickListeners()
         setupScrollListener()
 
+        // Ensure list pages are padded below the TabLayout when in list mode
+        binding.root.post { applyListTopInsetForListMode() }
+
         // Configure shared toolbar: title and navigation as menu
         (requireActivity() as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.apply {
             title = "Explore"
@@ -118,6 +120,13 @@ class HomeFragment : Fragment() {
             fullScreenManager.destroy()
         }
         
+        // Ensure any ongoing FAB menu animations are cancelled to avoid callbacks after view is destroyed
+        _binding?.fabMenuSettings?.animate()?.cancel()
+        _binding?.fabMenuToggle?.animate()?.cancel()
+        _binding?.fabMenuSettings?.clearAnimation()
+        _binding?.fabMenuToggle?.clearAnimation()
+        isFabMenuOpen = false
+
         // Persist scroll before tearing down views
         if (vm.isGridView.value && _sectionsBinding != null) {
             saveCurrentScrollY()
@@ -273,6 +282,21 @@ class HomeFragment : Fragment() {
                 override fun onTabUnselected(tab: TabLayout.Tab?) {}
                 override fun onTabReselected(tab: TabLayout.Tab?) {}
             })
+
+            // After TabLayout is measured, apply top padding to list pages so content starts below tabs
+            viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    // If view is destroyed, remove listener and exit to avoid accessing null binding
+                    if (_binding == null) {
+                        viewTreeObserver.removeOnGlobalLayoutListener(this)
+                        return
+                    }
+                    applyListTopInsetForListMode()
+                    if (height > 0) {
+                        viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    }
+                }
+            })
         }
     }
 
@@ -317,16 +341,33 @@ class HomeFragment : Fragment() {
                         }
                     }
                 }
+                launch {
+                    vm.willWatchMovieIds.collectLatest { ids ->
+                        Timber.d("WillWatch movie IDs updated: ${ids.size} movies")
+                        if (vm.isGridView.value) {
+                            sectionsAdapter.refreshAllHorizontalAdapters()
+                        }
+                    }
+                }
+                launch {
+                    vm.notInterestedMovieIds.collectLatest { ids ->
+                        Timber.d("NotInterested movie IDs updated: ${ids.size} movies")
+                        if (vm.isGridView.value) {
+                            sectionsAdapter.refreshAllHorizontalAdapters()
+                        }
+                    }
+                }
             }
         }
     }
     
     private fun updateViewMode(isGridView: Boolean) {
         try {
+            val b = _binding ?: return
             // Update visibility
-            binding.sectionsLayout.root.isVisible = isGridView
-            binding.categoriesViewPager.isVisible = !isGridView
-            binding.tabLayout.isVisible = !isGridView
+            b.sectionsLayout.root.isVisible = isGridView
+            b.categoriesViewPager.isVisible = !isGridView
+            b.tabLayout.isVisible = !isGridView
             
             // Only request layout if the view is properly attached
             if (isAdded && !isDetached) {
@@ -337,8 +378,10 @@ class HomeFragment : Fragment() {
             syncWatchedStatesOnViewSwitch(isGridView)
             // If the menu is open while switching modes, reposition under the now-visible header (e.g., TabLayout)
             if (isFabMenuOpen) {
-                binding.root.post { updateFabMenuPosition() }
+                b.root.post { updateFabMenuPosition() }
             }
+            // Ensure list pages have proper top inset when switching modes
+            b.root.post { applyListTopInsetForListMode() }
             
             Timber.d("View mode updated successfully to: ${if (isGridView) "Grid" else "List"}")
         } catch (e: Exception) {
@@ -373,6 +416,8 @@ class HomeFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
+        // Close the FAB menu immediately to prevent animation end-callbacks after navigation
+        closeFabMenuImmediate()
         if (vm.isGridView.value) {
             saveCurrentScrollY()
             saveCurrentGridScrollPosition()
@@ -498,8 +543,8 @@ class HomeFragment : Fragment() {
 
     private fun setupClickListeners() {
         // FAB menu items (entire block clickable)
-        binding.fabMenuProfile.setOnClickListener {
-            val action = HomeFragmentDirections.actionHomeToProfile()
+        binding.fabMenuSettings.setOnClickListener {
+            val action = HomeFragmentDirections.actionHomeToSettings()
             findNavController().navigate(action)
             closeFabMenu()
         }
@@ -532,23 +577,25 @@ class HomeFragment : Fragment() {
     private fun openFabMenu() {
         Timber.d("Opening FAB menu")
         isFabMenuOpen = true
-        
-        // Make visible and animate in
-        binding.fabMenuProfile.visibility = View.VISIBLE
-        binding.fabMenuToggle.visibility = View.VISIBLE
-        binding.fabMenuProfile.alpha = 0f
-        binding.fabMenuToggle.alpha = 0f
-        binding.fabMenuProfile.scaleX = 0.95f
-        binding.fabMenuProfile.scaleY = 0.95f
-        binding.fabMenuToggle.scaleX = 0.95f
-        binding.fabMenuToggle.scaleY = 0.95f
+		
+		// Make visible and animate in
+		val settingsButton = _binding?.fabMenuSettings ?: return
+		val toggleButton = _binding?.fabMenuToggle ?: return
+		settingsButton.visibility = View.VISIBLE
+		toggleButton.visibility = View.VISIBLE
+		settingsButton.alpha = 0f
+		toggleButton.alpha = 0f
+		settingsButton.scaleX = 0.95f
+		settingsButton.scaleY = 0.95f
+		toggleButton.scaleX = 0.95f
+		toggleButton.scaleY = 0.95f
         // Position the menu just below the toolbar now that views are visible and measured
-        binding.root.post { updateFabMenuPosition() }
+		_settingsBindingOrNull()?.root?.post { updateFabMenuPosition() }
         
         // Main button rotation removed; toolbar nav icon is static
         
-        // Animate first menu item
-        binding.fabMenuProfile.animate()
+		// Animate first menu item
+		settingsButton.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
@@ -557,8 +604,8 @@ class HomeFragment : Fragment() {
             .start()
         
         // Animate second menu item with slight delay for staggered effect
-        binding.fabMenuToggle.postDelayed({
-            binding.fabMenuToggle.animate()
+		toggleButton.postDelayed({
+			toggleButton.animate()
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
@@ -574,65 +621,82 @@ class HomeFragment : Fragment() {
         // Main button rotation removed
         
         // Animate menu items out
-        binding.fabMenuProfile.animate()
+		val settingsButton = _binding?.fabMenuSettings ?: return
+		val toggleButton = _binding?.fabMenuToggle ?: return
+		settingsButton.animate()
             .alpha(0f)
             .scaleX(0f)
             .scaleY(0f)
             .setDuration(200)
             .setInterpolator(android.view.animation.AccelerateInterpolator())
             .withEndAction {
-                binding.fabMenuProfile.visibility = View.GONE
+				settingsButton.visibility = View.GONE
             }
             .start()
-        
-        binding.fabMenuToggle.animate()
+		
+		toggleButton.animate()
             .alpha(0f)
             .scaleX(0f)
             .scaleY(0f)
             .setDuration(200)
             .setInterpolator(android.view.animation.AccelerateInterpolator())
             .withEndAction {
-                binding.fabMenuToggle.visibility = View.GONE
+				toggleButton.visibility = View.GONE
             }
             .start()
     }
 
-    private fun updateFabMenuPosition() {
-        try {
-            val toolbar = (requireActivity() as MainActivity).getToolbar()
-            val toolbarLoc = IntArray(2)
-            val rootLoc = IntArray(2)
-            toolbar.getLocationOnScreen(toolbarLoc)
-            binding.root.getLocationOnScreen(rootLoc)
-            // Start below toolbar; if TabLayout is visible (list view), add its height so the menu sits below it
-            val tabExtra = if (binding.tabLayout.isVisible) {
-                val h = binding.tabLayout.height
-                if (h > 0) h else dp(48)
-            } else 0
-            val baseY = (toolbarLoc[1] + toolbar.height + tabExtra - rootLoc[1] + dp(4)).toFloat()
+	/** Immediately hides the FAB menu without animations. Safe to call during lifecycle transitions. */
+	private fun closeFabMenuImmediate() {
+		isFabMenuOpen = false
+		val b = _binding ?: return
+		b.fabMenuSettings.animate().cancel()
+		b.fabMenuToggle.animate().cancel()
+		b.fabMenuSettings.clearAnimation()
+		b.fabMenuToggle.clearAnimation()
+		b.fabMenuSettings.visibility = View.GONE
+		b.fabMenuToggle.visibility = View.GONE
+	}
 
-            // Determine measured height (fallback if not laid out yet)
-            val profileHeight = if (binding.fabMenuProfile.height > 0) binding.fabMenuProfile.height else dp(48)
+	private fun updateFabMenuPosition() {
+		val b = _binding ?: return
+		try {
+			val toolbar = (requireActivity() as MainActivity).getToolbar()
+			val toolbarLoc = IntArray(2)
+			val rootLoc = IntArray(2)
+			toolbar.getLocationOnScreen(toolbarLoc)
+			b.root.getLocationOnScreen(rootLoc)
+			// Start below toolbar; if TabLayout is visible (list view), add its height so the menu sits below it
+			val tabExtra = if (b.tabLayout.isVisible) {
+				val h = b.tabLayout.height
+				if (h > 0) h else dp(48)
+			} else 0
+			val baseY = (toolbarLoc[1] + toolbar.height + tabExtra - rootLoc[1] + dp(4)).toFloat()
 
-            // Compute X so the left edge of the buttons aligns with the nav icon's start
-            val navStartX = (toolbarLoc[0] - rootLoc[0] + toolbar.paddingStart)
-            val baseX = (navStartX + dp(16)).toFloat() // align with nav icon graphic inset
+			// Determine measured height (fallback if not laid out yet)
+			val firstBtnHeight = if (b.fabMenuSettings.height > 0) b.fabMenuSettings.height else dp(48)
 
-            val secondY = baseY + profileHeight + dp(8) // tight 8dp gap
+			// Compute X so the left edge of the buttons aligns with the nav icon's start
+			val navStartX = (toolbarLoc[0] - rootLoc[0] + toolbar.paddingStart)
+			val baseX = (navStartX + dp(16)).toFloat() // align with nav icon graphic inset
 
-            binding.fabMenuProfile.translationY = baseY
-            binding.fabMenuToggle.translationY = secondY
-            binding.fabMenuProfile.translationX = baseX
-            binding.fabMenuToggle.translationX = baseX
+			val secondY = baseY + firstBtnHeight + dp(8) // tight 8dp gap
 
-            // If measurements were not ready, try again on next frame
-            if (binding.fabMenuProfile.width == 0 || binding.fabMenuProfile.height == 0) {
-                binding.root.post { updateFabMenuPosition() }
-            }
-        } catch (e: Exception) {
-            Timber.w(e, "Failed to position FAB menu; using default margins")
-        }
-    }
+			b.fabMenuSettings.translationY = baseY
+			b.fabMenuToggle.translationY = secondY
+			b.fabMenuSettings.translationX = baseX
+			b.fabMenuToggle.translationX = baseX
+
+			// If measurements were not ready, try again on next frame
+			if (b.fabMenuSettings.width == 0 || b.fabMenuSettings.height == 0) {
+				b.root.post { updateFabMenuPosition() }
+			}
+		} catch (e: Exception) {
+			Timber.w(e, "Failed to position FAB menu; using default margins")
+		}
+	}
+
+	private fun _settingsBindingOrNull(): FragmentHomeBinding? = _binding
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
     
@@ -682,6 +746,25 @@ class HomeFragment : Fragment() {
     private fun scrollToTop() {
         if (sectionsBinding.scrollContent.isVisible) {
             sectionsBinding.scrollContent.smoothScrollTo(0, 0)
+        }
+    }
+
+    /** Applies a dynamic top padding to the list ViewPager so its content starts below the TabLayout. */
+    private fun applyListTopInsetForListMode() {
+        val b = _binding ?: return
+        val isListMode = !vm.isGridView.value
+        val tabsVisible = b.tabLayout.isVisible
+        val topPadding = if (isListMode && tabsVisible) {
+            val measured = b.tabLayout.height
+            if (measured > 0) measured else dp(48)
+        } else 0
+        if (b.categoriesViewPager.paddingTop != topPadding) {
+            b.categoriesViewPager.setPadding(
+                b.categoriesViewPager.paddingLeft,
+                topPadding,
+                b.categoriesViewPager.paddingRight,
+                b.categoriesViewPager.paddingBottom
+            )
         }
     }
 }

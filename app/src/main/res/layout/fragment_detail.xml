@@ -42,6 +42,33 @@
                     android:visibility="visible"
                     tools:src="@drawable/ic_launcher_background" />
 
+                <View
+                    android:id="@+id/trailerFadeOverlay"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/gradient_bottom_overlay"
+                    android:visibility="visible" />
+
+                <!-- Center Play Button overlay to start trailer -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/playTrailerButton"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_gravity="center"
+                    app:cardCornerRadius="32dp"
+                    app:cardElevation="4dp"
+                    app:cardBackgroundColor="#66000000">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="12dp"
+                        android:src="@android:drawable/ic_media_play"
+                        android:tint="@android:color/white"
+                        tools:ignore="UseAppTint" />
+
+                </com.google.android.material.card.MaterialCardView>
+
                 <!-- No Trailer Overlay -->
                 <LinearLayout
                     android:id="@+id/noTrailerOverlay"
@@ -71,34 +98,11 @@
                         android:textSize="14sp" />
 
                 </LinearLayout>
-
-                <!-- "Add to WatchBook" Button -->
-                <androidx.cardview.widget.CardView
-                    android:id="@+id/addToWatchBookCard"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:layout_margin="16dp"
-                    app:cardBackgroundColor="#FFFF00"
-                    app:cardCornerRadius="25dp"
-                    app:cardElevation="8dp">
-
-                    <TextView
-                        android:id="@+id/addToWatchBookButton"
-                        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-                        android:paddingHorizontal="32dp"
-                        android:paddingVertical="12dp"
-                        android:text="Add to the WatchBook"
-                        android:textColor="@android:color/black"
-        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                </androidx.cardview.widget.CardView>
-
             </FrameLayout>
 
-            <!-- Movie Title Logo -->
+            
+
+            <!-- Movie Title Logo (fallback position if not over hero) -->
             <ImageView
                 android:id="@+id/movieTitleLogo"
                 android:layout_width="match_parent"
@@ -109,20 +113,98 @@
                 android:scaleType="fitCenter"
                 android:visibility="gone"
                 tools:src="@drawable/ic_launcher_background"
-                tools:visibility="visible" />
+                tools:visibility="gone" />
 
-            <!-- Movie Title (fallback if no logo) -->
+            <!-- Movie Title (positioned below trailer, not behind fade) -->
             <TextView
                 android:id="@+id/movieTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="24dp"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:textColor="@android:color/white"
                 android:textSize="28sp"
                 android:textStyle="bold"
-                tools:text="How to Train Your Dragon" />
+                tools:text="Movie Title" />
+
+            <!-- Watch state single action with expandable menu -->
+            <LinearLayout
+                android:id="@+id/watchStateContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/actionStateButton"
+                    style="@style/Widget.MaterialComponents.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Add to list"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/black"
+                    android:textAllCaps="false"
+                    android:textSize="16sp"
+                    app:backgroundTint="#FBDB2E"
+                    app:cornerRadius="8dp" />
+
+                <LinearLayout
+                    android:id="@+id/watchStateMenu"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/menuWillWatchButton"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="8dp"
+                        android:text="Will Watch"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/black"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        app:backgroundTint="#FBDB2E"
+                        app:cornerRadius="8dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/menuWatchedButton"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="8dp"
+                        android:text="Watched"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/white"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        app:backgroundTint="#0C9F64"
+                        app:cornerRadius="8dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/menuNotInterestedButton"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Not Interested"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/white"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        app:backgroundTint="#F72123"
+                        app:cornerRadius="8dp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
 
             <!-- Overview Section -->
             <androidx.cardview.widget.CardView
@@ -169,6 +251,71 @@
                 </LinearLayout>
 
             </androidx.cardview.widget.CardView>
+
+            <TextView
+                android:id="@+id/providersTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Where to watch"
+                android:textColor="@android:color/white"
+                android:layout_marginStart="20dp"
+                android:layout_marginTop="15dp"
+                android:textStyle="bold"
+                android:textSize="16sp" />
+
+            <!-- Watch Providers Section -->
+            <LinearLayout
+                android:id="@+id/providersSection"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginStart="20dp"
+                android:orientation="horizontal">
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/providersRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginStart="8dp">
+
+                    <!-- Rating chip -->
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/ratingChip"
+                        style="@style/Widget.MaterialComponents.Chip.Choice"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="12dp"
+                        android:textColor="@android:color/white"
+                        app:chipBackgroundColor="#444444"
+                        tools:text="★ 8.4 (12k)" />
+
+                    <!-- Original language chip -->
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/originalLanguageChip"
+                        style="@style/Widget.MaterialComponents.Chip.Choice"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@android:color/white"
+                        app:chipBackgroundColor="#444444"
+                        tools:text="EN" />
+
+                </LinearLayout>
+
+            </LinearLayout>
 
             <!-- Year and Genre Section -->
             <LinearLayout
@@ -247,75 +394,15 @@
                 app:tabIndicatorColor="#FFFF00"
                 app:tabMode="fixed"
                 app:tabSelectedTextColor="#FFFF00"
-                app:tabTextColor="@android:color/white">
+                app:tabTextColor="@android:color/white" />
 
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Related" />
-
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Credits" />
-
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Reviews" />
-
-            </com.google.android.material.tabs.TabLayout>
-
-            <!-- Bottom Content Container -->
-            <FrameLayout
-                android:id="@+id/bottomContentContainer"
+            <!-- ViewPager2 for bottom sections -->
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/bottomViewPager"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:minHeight="300dp">
-
-                <!-- Related Movies RecyclerView -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/relatedMoviesRecycler"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    android:paddingEnd="16dp"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:itemCount="5"
-                    tools:listitem="@layout/item_movie_poster" />
-
-                <!-- Cast RecyclerView -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/castRecycler"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:clipToPadding="false"
-                    android:orientation="vertical"
-                    android:visibility="gone"
-                    app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                    app:spanCount="3"
-                    tools:itemCount="9"
-                    tools:listitem="@layout/item_cast_member"
-                    tools:visibility="visible" />
-
-                <!-- Reviews RecyclerView -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/reviewsRecycler"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:orientation="vertical"
-                    android:visibility="gone"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:itemCount="3"
-                    tools:listitem="@layout/item_review"
-                    tools:visibility="gone" />
-
-            </FrameLayout>
+                android:minHeight="0dp" />
 
             <!-- Bottom Spacing -->
             <View

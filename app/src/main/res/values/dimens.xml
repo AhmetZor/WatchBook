@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="detail_title_margin_playing">24dp</dimen>
+    <dimen name="detail_title_margin_overlapping">-32dp</dimen>
+</resources>
+

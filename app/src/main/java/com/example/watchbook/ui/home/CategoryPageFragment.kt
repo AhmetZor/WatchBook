@@ -9,14 +9,15 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.watchbook.R
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
+import com.example.watchbook.ui.components.FullScreenMovieCardManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import androidx.paging.PagingData
 
 @AndroidEntryPoint
 class CategoryPageFragment : Fragment(R.layout.page_category) {
@@ -26,7 +27,10 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
     private lateinit var category: MovieCategory
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: MovieListAdapter
+    private lateinit var fullScreenManager: FullScreenMovieCardManager
     private var isDataCollectionStarted = false
+    private var hasRestoredScroll = false
+    private var pendingRestoreState: android.os.Parcelable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,23 +44,49 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
 
         recyclerView = view.findViewById(R.id.categoryRecyclerView)
 
+        // Create the full-screen manager using the Activity content root so it overlays the whole UI
+        val activityRoot = requireActivity().findViewById<android.view.ViewGroup>(android.R.id.content)
+        fullScreenManager = FullScreenMovieCardManager(requireContext(), activityRoot)
+
         val onMovieClick: (Movie) -> Unit = { movie ->
+            saveCurrentScroll()
             val action = HomeFragmentDirections.actionHomeToDetail(movie.id)
             findNavController().navigate(action)
         }
-        val onToggleWatched: (Movie) -> Unit = { movie ->
-            viewModel.toggleWatchedStatus(movie)
-        }
-        val isWatched: (Int) -> Boolean = { id -> viewModel.isMovieWatched(id) }
+        // Deprecated toggle/isWatched callbacks are unused; full-screen interaction invokes explicit setMovieWatchState
 
-        adapter = MovieListAdapter(onMovieClick)
+        adapter = MovieListAdapter(
+            onClick = onMovieClick,
+            fullScreenManager = fullScreenManager,
+            onWatchStateChanged = { movie, watchState ->
+                // Forward to HomeViewModel for persistence and refresh
+                viewModel.setMovieWatchState(movie, watchState)
+            }
+        )
+        adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
         recyclerView.adapter = adapter
+
+        // Ensure a LinearLayoutManager and try restoring scroll asap
+        ensureLayoutManager()
+        // Capture any previously saved LM state
+        pendingRestoreState = viewModel.getSavedListLayoutManagerState(category)
+        recyclerView.post { restoreSavedScrollIfNeeded() }
+
+        // Re-apply restoration after first data load
+        adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
+                restoreSavedScrollIfNeeded()
+            }
+            override fun onChanged() {
+                restoreSavedScrollIfNeeded()
+            }
+        })
 
         Timber.d("View created for category: ${category.displayName}")
 
         // Start collecting data only when the fragment is properly attached
         // Use post to ensure the fragment is fully initialized
-        view?.post {
+        view.post {
             if (isAdded && !isDetached && !isDataCollectionStarted) {
                 Timber.d("Posting data collection start for category: ${category.displayName}")
                 startDataCollection()
@@ -103,6 +133,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
                                 try {
                                     Timber.d("Received paging data for category: ${category.displayName}")
                                     adapter.submitData(paging)
+                                    recyclerView.post { restoreSavedScrollIfNeeded() }
                                 } catch (e: Exception) {
                                     Timber.e(e, "Error submitting data to adapter for category: ${category.displayName}")
                                 }
@@ -124,12 +155,17 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
             Timber.d("Starting data collection from onResume for category: ${category.displayName}")
             startDataCollection()
         }
+        recyclerView.post { restoreSavedScrollIfNeeded() }
     }
     
     override fun onDestroyView() {
         super.onDestroyView()
         // Reset the data collection flag when fragment is destroyed
+        saveCurrentScroll()
         isDataCollectionStarted = false
+        if (this::fullScreenManager.isInitialized) {
+            fullScreenManager.destroy()
+        }
         Timber.d("Fragment destroyed for category: ${category.displayName}, reset data collection flag")
     }
     
@@ -148,6 +184,34 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
                 arguments = bundleOf(ARG_CATEGORY_PATH to category.path)
             }
         }
+    }
+
+    private fun ensureLayoutManager() {
+        if (recyclerView.layoutManager !is LinearLayoutManager) {
+            recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        }
+    }
+
+    private fun saveCurrentScroll() {
+        val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
+        val state = lm.onSaveInstanceState()
+        viewModel.saveListLayoutManagerState(category, state)
+        Timber.d("Saved list LM state for ${category.displayName}")
+    }
+
+    private fun restoreSavedScrollIfNeeded() {
+        if (hasRestoredScroll) return
+        val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
+        val state = pendingRestoreState ?: viewModel.getSavedListLayoutManagerState(category)
+        if (state == null) {
+            hasRestoredScroll = true
+            return
+        }
+        // Only restore when we have content
+        if (adapter.itemCount == 0) return
+        lm.onRestoreInstanceState(state)
+        Timber.d("Restored list LM state for ${category.displayName}")
+        hasRestoredScroll = true
     }
 }
 

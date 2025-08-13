@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="12dp">
 
         <!-- Review Header -->
         <LinearLayout
@@ -24,8 +24,8 @@
 
             <!-- Author Avatar -->
             <androidx.cardview.widget.CardView
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="1dp">
 
@@ -52,7 +52,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="@android:color/white"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold"
                     tools:text="MovieCritic123" />
 
@@ -61,7 +61,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="#CCCCCC"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     tools:text="Jan 15, 2025" />
 
             </LinearLayout>
@@ -71,11 +71,11 @@
                 android:id="@+id/ratingContainer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/ic_launcher_background"
+                android:background="@android:color/transparent"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="4dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
                 android:visibility="gone"
                 tools:visibility="visible">
 
@@ -105,10 +105,12 @@
             android:id="@+id/reviewContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
             android:lineSpacingExtra="2dp"
             android:textColor="@android:color/white"
-            android:textSize="14sp"
+            android:textSize="13sp"
+            android:maxLines="4"
+            android:ellipsize="end"
             tools:text="This movie was absolutely fantastic! The animation quality is top-notch and the story really captures the heart. Highly recommended for families..." />
 
         <!-- Read More Button -->
