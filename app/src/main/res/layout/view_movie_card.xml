@@ -33,22 +33,22 @@
             android:contentDescription="Watch state stamp" />
 
         <!-- Info Panel (shown on long press) -->
-        <LinearLayout
+            <LinearLayout
             android:id="@+id/infoPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:orientation="vertical"
             android:padding="16dp"
-            android:background="@drawable/gradient_bottom_overlay"
+                android:background="?attr/gradientBottomOverlay"
             android:visibility="gone"
             android:alpha="0.9">
 
-            <TextView
+                <TextView
                 android:id="@+id/movieTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@android:color/white"
+                    android:textColor="@android:color/white"
                 android:textSize="18sp"
                 android:textStyle="bold"
                 android:maxLines="2"
@@ -110,14 +110,14 @@
                     android:layout_height="wrap_content"
                     android:text="✅"
                     android:textSize="48sp"
-                    android:textColor="@android:color/white" />
+                    android:textColor="?attr/colorOnSurface" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Watched"
                     android:textSize="16sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -136,14 +136,14 @@
                     android:layout_height="wrap_content"
                     android:text="👀"
                     android:textSize="48sp"
-                    android:textColor="@android:color/white" />
+                    android:textColor="?attr/colorOnSurface" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Will Watch"
                     android:textSize="16sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
@@ -164,14 +164,14 @@
                 android:layout_height="wrap_content"
                 android:text="🚫"
                 android:textSize="48sp"
-                android:textColor="@android:color/white" />
+                android:textColor="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Not Interested"
                 android:textSize="16sp"
-                android:textColor="@android:color/white"
+                android:textColor="?attr/colorOnSurface"
                 android:textStyle="bold" />
         </LinearLayout>
 

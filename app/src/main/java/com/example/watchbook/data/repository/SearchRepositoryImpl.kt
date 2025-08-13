@@ -212,14 +212,14 @@ class SearchRepositoryImpl @Inject constructor(
         val filteredMovies = mutableListOf<Movie>()
         for (movie in result.movies) {
             // Get the actual watch state for this movie
-            val watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.data.local.entity.WatchState.NONE
+            val watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.domain.model.WatchState.NONE
             
             // Map WatchState to MovieStatus for filtering
             val movieStatus = when (watchState) {
-                com.example.watchbook.data.local.entity.WatchState.WATCHED -> MovieStatus.WATCHED
-                com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> MovieStatus.WILL_WATCH
-                com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> MovieStatus.NOT_INTERESTED
-                com.example.watchbook.data.local.entity.WatchState.NONE -> MovieStatus.NOT_MARKED
+                com.example.watchbook.domain.model.WatchState.WATCHED -> MovieStatus.WATCHED
+                com.example.watchbook.domain.model.WatchState.WILL_WATCH -> MovieStatus.WILL_WATCH
+                com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> MovieStatus.NOT_INTERESTED
+                com.example.watchbook.domain.model.WatchState.NONE -> MovieStatus.NOT_MARKED
             }
             
             // Keep the movie if its status matches any of the selected statuses
@@ -234,7 +234,7 @@ class SearchRepositoryImpl @Inject constructor(
         // No need for additional client-side runtime filtering
         
         val enriched = filteredMovies.map { movie ->
-            movie.copy(watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.data.local.entity.WatchState.NONE)
+            movie.copy(watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.domain.model.WatchState.NONE)
         }
         return result.copy(
             movies = enriched,

@@ -97,7 +97,7 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun setWatchState(watchState: com.example.watchbook.data.local.entity.WatchState) {
+    fun setWatchState(watchState: com.example.watchbook.domain.model.WatchState) {
         val currentState = _state.value
         val details = currentState.movieDetails ?: return
 
@@ -106,7 +106,7 @@ class DetailViewModel @Inject constructor(
                 repository.setMovieWatchState(details.id, watchState)
                 _state.value = currentState.copy(
                     movieDetails = details.copy(
-                        isWatched = (watchState == com.example.watchbook.data.local.entity.WatchState.WATCHED),
+                        isWatched = (watchState == com.example.watchbook.domain.model.WatchState.WATCHED),
                         watchState = watchState
                     )
                 )

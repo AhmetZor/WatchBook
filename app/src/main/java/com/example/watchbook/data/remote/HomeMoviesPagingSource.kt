@@ -3,7 +3,7 @@ package com.example.watchbook.data.remote
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.example.watchbook.data.local.dao.MovieStatusDao
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.data.mapper.toDomain
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.data.remote.dto.PagedResponseDto

@@ -1,7 +1,7 @@
 package com.example.watchbook.data.local
 
 import androidx.room.TypeConverter
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 
 /**
  * Room type converters for persisting [WatchState] enum as TEXT.

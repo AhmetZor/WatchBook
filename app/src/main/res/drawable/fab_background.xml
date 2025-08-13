@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <solid android:color="#FFEB3B" />
+    <solid android:color="@color/watch_state_will_watch" />
     <stroke
         android:width="3dp"
-        android:color="#000000" />
+        android:color="@android:color/black" />
 </shape>

@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/black"
+    android:background="?attr/colorSurface"
     tools:context=".ui.detail.DetailFragment">
 
     <!-- Main Scroll Content -->
@@ -23,13 +23,15 @@
                 android:id="@+id/trailerContainer"
                 android:layout_width="match_parent"
                 android:layout_height="220dp"
-                android:background="@android:color/black">
+                android:background="?attr/colorSurface"
+                android:padding="0dp">
 
                 <!-- YouTube Player View -->
                 <com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
                     android:id="@+id/youtubePlayerView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:layout_margin="0dp"
                     android:visibility="gone"
                     tools:visibility="visible" />
 
@@ -39,6 +41,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:scaleType="centerCrop"
+                    android:layout_margin="0dp"
                     android:visibility="visible"
                     tools:src="@drawable/ic_launcher_background" />
 
@@ -46,7 +49,7 @@
                     android:id="@+id/trailerFadeOverlay"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="@drawable/gradient_bottom_overlay"
+                    android:background="@drawable/gradient_bottom_overlay_detail_soft"
                     android:visibility="visible" />
 
                 <!-- Center Play Button overlay to start trailer -->
@@ -57,7 +60,7 @@
                     android:layout_gravity="center"
                     app:cardCornerRadius="32dp"
                     app:cardElevation="4dp"
-                    app:cardBackgroundColor="#66000000">
+                    app:cardBackgroundColor="#CC000000">
 
                     <ImageView
                         android:layout_width="match_parent"
@@ -69,12 +72,29 @@
 
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Fullscreen button overlay (mimics YouTube style) -->
+                <ImageButton
+                    android:id="@+id/fullscreenButton"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="12dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="6dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_fullscreen_24"
+                    android:tint="@android:color/white"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                
+
                 <!-- No Trailer Overlay -->
                 <LinearLayout
                     android:id="@+id/noTrailerOverlay"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#80000000"
+                    android:background="@color/overlay_dim_50"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:visibility="gone"
@@ -123,7 +143,7 @@
                 android:layout_marginHorizontal="24dp"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:textColor="@android:color/white"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="28sp"
                 android:textStyle="bold"
                 tools:text="Movie Title" />
@@ -147,7 +167,7 @@
                     android:textColor="@android:color/black"
                     android:textAllCaps="false"
                     android:textSize="16sp"
-                    app:backgroundTint="#FBDB2E"
+                    app:backgroundTint="@color/watch_state_will_watch"
                     app:cornerRadius="8dp" />
 
                 <LinearLayout
@@ -162,7 +182,7 @@
                         android:id="@+id/menuWillWatchButton"
                         style="@style/Widget.MaterialComponents.Button"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
                         android:text="Will Watch"
@@ -170,14 +190,14 @@
                         android:textColor="@android:color/black"
                         android:textAllCaps="false"
                         android:textSize="14sp"
-                        app:backgroundTint="#FBDB2E"
+                        app:backgroundTint="@color/watch_state_will_watch"
                         app:cornerRadius="8dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/menuWatchedButton"
                         style="@style/Widget.MaterialComponents.Button"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
                         android:text="Watched"
@@ -185,21 +205,21 @@
                         android:textColor="@android:color/white"
                         android:textAllCaps="false"
                         android:textSize="14sp"
-                        app:backgroundTint="#0C9F64"
+                        app:backgroundTint="@color/watch_state_watched"
                         app:cornerRadius="8dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/menuNotInterestedButton"
                         style="@style/Widget.MaterialComponents.Button"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:text="Not Interested"
                         android:textStyle="bold"
                         android:textColor="@android:color/white"
                         android:textAllCaps="false"
                         android:textSize="14sp"
-                        app:backgroundTint="#F72123"
+                        app:backgroundTint="@color/watch_state_not_interested"
                         app:cornerRadius="8dp" />
 
                 </LinearLayout>
@@ -213,7 +233,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="16dp"
-                app:cardBackgroundColor="#333333"
+                app:cardBackgroundColor="?attr/colorSurfaceVariant"
                 app:cardCornerRadius="12dp"
                 app:cardElevation="4dp">
 
@@ -223,18 +243,34 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <TextView
+                        <FrameLayout
+                        android:id="@+id/loadingOverlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                            android:background="@color/overlay_dim_50"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                            <ProgressBar
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                                android:indeterminateTint="@color/color_accent_yellow" />
+
+                    </FrameLayout>
+
+                        <TextView
                         android:id="@+id/movieOverview"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="3"
-                        android:textColor="@android:color/white"
+                            android:textColor="?attr/colorOnSurface"
                         android:textSize="14sp"
                         android:lineSpacingExtra="2dp"
                         tools:text="On the rugged isle of Berk, where Vikings and dragons have been bitter enemies for generations, Hiccup stands apart, defying centuries of tradition when he..." />
 
-                    <TextView
+                        <TextView
                         android:id="@+id/expandOverviewButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -242,9 +278,9 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?android:attr/selectableItemBackground"
-                        android:padding="4dp"
-                        android:text="Read more"
-                        android:textColor="#FFFF00"
+                            android:padding="4dp"
+                            android:text="Read more"
+                            android:textColor="?attr/colorPrimary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
@@ -257,7 +293,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Where to watch"
-                android:textColor="@android:color/white"
+                android:textColor="?attr/colorOnSurface"
                 android:layout_marginStart="20dp"
                 android:layout_marginTop="15dp"
                 android:textStyle="bold"
@@ -293,24 +329,24 @@
                     android:layout_marginStart="8dp">
 
                     <!-- Rating chip -->
-                    <com.google.android.material.chip.Chip
+                <com.google.android.material.chip.Chip
                         android:id="@+id/ratingChip"
                         style="@style/Widget.MaterialComponents.Chip.Choice"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="12dp"
-                        android:textColor="@android:color/white"
-                        app:chipBackgroundColor="#444444"
+                        android:textColor="@color/chip_surface_text"
+                        app:chipBackgroundColor="@color/chip_surface_bg"
                         tools:text="★ 8.4 (12k)" />
 
                     <!-- Original language chip -->
-                    <com.google.android.material.chip.Chip
+                <com.google.android.material.chip.Chip
                         android:id="@+id/originalLanguageChip"
                         style="@style/Widget.MaterialComponents.Chip.Choice"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@android:color/white"
-                        app:chipBackgroundColor="#444444"
+                        android:textColor="@color/chip_surface_text"
+                        app:chipBackgroundColor="@color/chip_surface_bg"
                         tools:text="EN" />
 
                 </LinearLayout>
@@ -332,8 +368,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="12dp"
-                    android:textColor="@android:color/white"
-                    app:strokeColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
+                    app:strokeColor="?attr/colorOutline"
                     tools:text="2025" />
 
                 <!-- Genre Chips ScrollView -->
@@ -355,8 +391,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Fantasy"
-                            android:textColor="@android:color/white"
-                            app:chipBackgroundColor="#444444"
+                            android:textColor="@color/chip_surface_text"
+                            app:chipBackgroundColor="@color/chip_surface_bg"
                             tools:ignore="HardcodedText" />
 
                         <com.google.android.material.chip.Chip
@@ -364,8 +400,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Action"
-                            android:textColor="@android:color/white"
-                            app:chipBackgroundColor="#444444"
+                            android:textColor="@color/chip_surface_text"
+                            app:chipBackgroundColor="@color/chip_surface_bg"
                             tools:ignore="HardcodedText" />
 
                         <com.google.android.material.chip.Chip
@@ -373,8 +409,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Family"
-                            android:textColor="@android:color/white"
-                            app:chipBackgroundColor="#444444"
+                            android:textColor="@color/chip_surface_text"
+                            app:chipBackgroundColor="@color/chip_surface_bg"
                             tools:ignore="HardcodedText" />
 
                     </com.google.android.material.chip.ChipGroup>
@@ -389,12 +425,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:background="#222222"
+                android:background="?attr/colorSurfaceVariant"
                 app:tabGravity="fill"
-                app:tabIndicatorColor="#FFFF00"
+                app:tabIndicatorColor="?attr/colorPrimary"
                 app:tabMode="fixed"
-                app:tabSelectedTextColor="#FFFF00"
-                app:tabTextColor="@android:color/white" />
+                app:tabSelectedTextColor="?attr/colorOnSurface"
+                app:tabTextColor="?attr/colorOnSurfaceVariant" />
 
             <!-- ViewPager2 for bottom sections -->
             <androidx.viewpager2.widget.ViewPager2
@@ -414,20 +450,5 @@
     </androidx.core.widget.NestedScrollView>
 
     <!-- Loading Overlay -->
-    <FrameLayout
-        android:id="@+id/loadingOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#80000000"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <ProgressBar
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:indeterminateTint="#FFFF00" />
-
-    </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

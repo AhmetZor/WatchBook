@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.domain.repository.MovieRepository

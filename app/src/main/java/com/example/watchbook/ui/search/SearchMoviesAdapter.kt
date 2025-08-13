@@ -10,7 +10,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.ui.components.FullScreenMovieCardManager
@@ -27,6 +27,9 @@ class SearchMoviesAdapter(
     private val onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null,
     private val fullScreenManager: FullScreenMovieCardManager? = null
 ) : PagingDataAdapter<Movie, SearchMoviesAdapter.MovieViewHolder>(MovieDiffUtil) {
+
+    // Optimistic UI overrides so stamp updates immediately after swipe
+    private val pendingWatchStates: MutableMap<Int, WatchState> = mutableMapOf()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MovieViewHolder {
         val binding = ItemMovieUnifiedBinding.inflate(
@@ -69,15 +72,24 @@ class SearchMoviesAdapter(
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath)
 
-            // Update watched indicator based on movie status
-            updateWatchedIndicator(movie)
+            // Update watched indicator based on up-to-date watch state (use optimistic override if present)
+            val derivedState = pendingWatchStates[movie.id] ?: movie.watchState
+            updateWatchedIndicator(derivedState)
+            // If optimistic state converged with item state, drop the override
+            if (pendingWatchStates[movie.id] == movie.watchState) {
+                pendingWatchStates.remove(movie.id)
+            }
 
             // Click handlers
             binding.root.setOnClickListener { onMovieClick(movie) }
             
             // Handle watched indicator click
             watchedIndicator.setOnClickListener {
+                // Propagate to ViewModel
                 onWatchStateChanged?.invoke(movie, WatchState.WATCHED)
+                // Optimistically update UI immediately
+                pendingWatchStates[movie.id] = WatchState.WATCHED
+                updateWatchedIndicator(WatchState.WATCHED)
             }
 
             // Long press touch handling for full-screen card
@@ -99,7 +111,11 @@ class SearchMoviesAdapter(
                                 initialTouchY = initialTouchY,
                                 sourceView = itemView,
                                 onWatchStateChanged = { clickedMovie, watchState ->
+                                    // Propagate to ViewModel
                                     onWatchStateChanged?.invoke(clickedMovie, watchState)
+                                    // Optimistically update UI immediately
+                                    pendingWatchStates[clickedMovie.id] = watchState
+                                    updateWatchedIndicator(watchState)
                                 },
                                 onCardClicked = { clickedMovie ->
                                     onMovieClick(clickedMovie)
@@ -154,9 +170,9 @@ class SearchMoviesAdapter(
             }
         }
 
-        private fun updateWatchedIndicator(movie: Movie) {
+        private fun updateWatchedIndicator(watchState: WatchState) {
             // Update watched indicator based on watch state
-            when (movie.watchState) {
+            when (watchState) {
                 WatchState.WATCHED -> {
                     watchedIndicator.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
                     watchedIndicator.visibility = View.VISIBLE

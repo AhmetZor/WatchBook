@@ -23,8 +23,8 @@ class MovieSectionAdapter(
     private val onMovieClick: (Movie) -> Unit,
     private val onSectionTitleClick: (MovieCategory) -> Unit,
     private val fullScreenManager: FullScreenMovieCardManager? = null,
-    private val onWatchStateChanged: ((Movie, com.example.watchbook.data.local.entity.WatchState) -> Unit)? = null,
-    private val resolveWatchState: (Int) -> com.example.watchbook.data.local.entity.WatchState
+    private val onWatchStateChanged: ((Movie, com.example.watchbook.domain.model.WatchState) -> Unit)? = null,
+    private val resolveWatchState: (Int) -> com.example.watchbook.domain.model.WatchState
 ) : ListAdapter<MovieSection, MovieSectionAdapter.SectionViewHolder>(MovieSectionDiffCallback()) {
 
     private val horizontalAdapters = mutableListOf<HorizontalMovieAdapter>()

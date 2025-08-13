@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Preserve state brand perception but tweak for dark legibility if needed -->
+    <color name="watch_state_will_watch">#FBDB2E</color>
+    <color name="watch_state_watched">#0C9F64</color>
+    <color name="watch_state_not_interested">#F72123</color>
+
+    <color name="color_accent_yellow">#FFFF00</color>
+
+    <!-- Overlay dims (same semantics) -->
+    <color name="overlay_dim_40">#66000000</color>
+    <color name="overlay_dim_50">#80000000</color>
+
+    <!-- Gradient components for state fades -->
+    <color name="will_watch_80">#80FBDB2E</color>
+    <color name="will_watch_33">#33FBDB2E</color>
+    <color name="will_watch_00">#00FBDB2E</color>
+
+    <color name="watched_80">#800C9F64</color>
+    <color name="watched_33">#330C9F64</color>
+    <color name="watched_00">#000C9F64</color>
+
+    <color name="not_interested_80">#80F72123</color>
+    <color name="not_interested_33">#33F72123</color>
+    <color name="not_interested_00">#00F72123</color>
+    <!-- Reverse colors for overlay contexts (dark: white) -->
+    <color name="inverse_on_surface">#FFFFFF</color>
+    <color name="featured_overlay_dark">#33000000</color>
+    <!-- Chips on regular surfaces (dark theme) -->
+    <color name="chip_surface_bg">#333333</color>
+    <color name="chip_surface_text">#FFFFFF</color>
+    <color name="tab_text_unselected">#B3FFFFFF</color>
+</resources>

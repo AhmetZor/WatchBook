@@ -10,14 +10,22 @@ import androidx.lifecycle.lifecycleScope
 import android.widget.Button
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.GridLayoutManager
-import com.example.watchbook.data.local.entity.WatchState
+import androidx.core.view.MenuHost
+import androidx.core.view.MenuProvider
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
+import androidx.lifecycle.Lifecycle
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.databinding.FragmentWatchStateCollectionBinding
 import com.example.watchbook.ui.home.HomeViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class WatchStateCollectionFragment : Fragment() {
 
     private var _binding: FragmentWatchStateCollectionBinding? = null
@@ -27,9 +35,7 @@ class WatchStateCollectionFragment : Fragment() {
     private lateinit var movieAdapter: StampGridAdapter
     private var watchState: WatchState = WatchState.NONE
     private val selectedIds = linkedSetOf<Int>()
-    private lateinit var bottomActionBar: LinearLayout
-    private lateinit var btnMoveToWatched: Button
-    private lateinit var btnRemove: Button
+    // Bottom action bar removed; use top app bar actions when selection is active
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,13 +56,10 @@ class WatchStateCollectionFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
-        bottomActionBar = binding.root.findViewById(com.example.watchbook.R.id.bottomActionBar)
-        btnMoveToWatched = binding.root.findViewById(com.example.watchbook.R.id.btnMoveToWatched)
-        btnRemove = binding.root.findViewById(com.example.watchbook.R.id.btnRemove)
-
         setupRecyclerView()
         observeMovies()
         observeWatchStateChanges()
+        setupMenu()
     }
     
     private fun setupRecyclerView() {
@@ -84,9 +87,42 @@ class WatchStateCollectionFragment : Fragment() {
         
         binding.recyclerView.apply {
             adapter = movieAdapter
-            layoutManager = GridLayoutManager(context, 3)
+            val orientation = resources.configuration.orientation
+            val span = if (orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 5 else 3
+            layoutManager = GridLayoutManager(context, span)
             setHasFixedSize(true)
         }
+    }
+
+    private fun setupMenu() {
+        val menuHost: MenuHost = requireActivity()
+        menuHost.addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menu.clear()
+                menuInflater.inflate(com.example.watchbook.R.menu.menu_watch_state_collection, menu)
+                val hasSelection = selectedIds.isNotEmpty()
+                val deleteItem = menu.findItem(com.example.watchbook.R.id.action_delete_selected)
+                val watchedItem = menu.findItem(com.example.watchbook.R.id.action_mark_watched)
+                deleteItem?.isVisible = hasSelection
+                watchedItem?.isVisible = hasSelection && (watchState == WatchState.WILL_WATCH)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                return when (menuItem.itemId) {
+                    com.example.watchbook.R.id.action_delete_selected -> {
+                        bulkRemoveSelected()
+                        true
+                    }
+                    com.example.watchbook.R.id.action_mark_watched -> {
+                        if (watchState == WatchState.WILL_WATCH) {
+                            bulkMoveSelectedToWatched()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
     
     private fun observeMovies() {
@@ -117,7 +153,7 @@ class WatchStateCollectionFragment : Fragment() {
                     movieAdapter.safeRefreshList(validatedMovies)
                     Timber.d("WatchStateCollectionFragment: Initial load completed with ${validatedMovies.size} movies")
                 }
-                updateBottomBar()
+                invalidateMenuForSelection()
                 Timber.d("WatchStateCollectionFragment: Initial load for $watchState, found ${validatedMovies.size} valid movies out of ${movies.size} total")
             }
         }
@@ -198,30 +234,25 @@ class WatchStateCollectionFragment : Fragment() {
     private fun toggleSelection(movieId: Int) {
         if (selectedIds.contains(movieId)) selectedIds.remove(movieId) else selectedIds.add(movieId)
         movieAdapter.refreshAll()
-        updateBottomBar()
+        invalidateMenuForSelection()
     }
 
     private fun clearSelection() {
         if (selectedIds.isNotEmpty()) {
             selectedIds.clear()
             movieAdapter.refreshAll()
-            updateBottomBar()
+            invalidateMenuForSelection()
         }
     }
 
-    private fun updateBottomBar() {
-        val hasSelection = selectedIds.isNotEmpty()
-        bottomActionBar.visibility = if (hasSelection) View.VISIBLE else View.GONE
-        // Show move-to-watched only for Will Watch tab
-        btnMoveToWatched.visibility = if (hasSelection && watchState == WatchState.WILL_WATCH) View.VISIBLE else View.GONE
-        btnRemove.isEnabled = hasSelection
-        // Attach click listeners
-        btnRemove.setOnClickListener {
-            bulkRemoveSelected()
+    private fun invalidateMenuForSelection() {
+        val activity = requireActivity() as? androidx.appcompat.app.AppCompatActivity
+        if (selectedIds.isNotEmpty()) {
+            activity?.supportActionBar?.title = "${selectedIds.size} selected"
+        } else {
+            activity?.supportActionBar?.title = "WatchBook"
         }
-        btnMoveToWatched.setOnClickListener {
-            bulkMoveSelectedToWatched()
-        }
+        requireActivity().invalidateOptionsMenu()
     }
 
     private fun bulkRemoveSelected() {
@@ -230,7 +261,7 @@ class WatchStateCollectionFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             ids.forEach { id ->
                 try {
-                    // Set to NONE removes from any list
+                // Set to NONE removes from any list
                     homeViewModel.setMovieWatchState(com.example.watchbook.domain.model.Movie(id, "", null, null, null, null), WatchState.NONE)
                 } catch (_: Exception) {}
             }
@@ -241,7 +272,7 @@ class WatchStateCollectionFragment : Fragment() {
     private fun bulkMoveSelectedToWatched() {
         if (selectedIds.isEmpty()) return
         val ids = selectedIds.toList()
-        if (watchState != WatchState.WILL_WATCH) return
+            if (watchState != WatchState.WILL_WATCH) return
         viewLifecycleOwner.lifecycleScope.launch {
             ids.forEach { id ->
                 try {

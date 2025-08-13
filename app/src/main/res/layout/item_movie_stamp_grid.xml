@@ -23,7 +23,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             android:contentDescription="@string/poster"
-            android:background="#F0F0F0"/>
+            android:background="?attr/colorSurface"/>
 
         <!-- Dynamic stamp overlay for watch states -->
         <ImageView
@@ -36,15 +36,19 @@
             android:alpha="0.85"
             android:contentDescription="Watch state stamp" />
 
-        <!-- Selection overlay (shown in multi-select mode) -->
-        <View
-            android:id="@+id/selectionOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center"
-            android:background="?attr/colorPrimary"
-            android:alpha="0.18"
-            android:visibility="gone" />
+        <!-- Selection check overlay -->
+        <ImageView
+            android:id="@+id/selectionCheck"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:src="@drawable/ic_check_circle"
+            android:tint="?attr/colorOnSurface"
+            android:background="@drawable/fab_background"
+            android:padding="4dp"
+            android:visibility="gone"
+            android:contentDescription="Selected" />
 
         <!-- Hidden title for adapter compatibility -->
         <TextView

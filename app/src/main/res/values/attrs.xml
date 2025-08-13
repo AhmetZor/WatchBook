@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="gradientBottomOverlay" format="reference" />
+    <attr name="colorInverseOnSurface" format="color" />
+    <attr name="colorFeaturedOverlay" format="color" />
+</resources>

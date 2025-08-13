@@ -25,13 +25,13 @@
             android:layout_width="match_parent"
             android:layout_height="180dp"
             android:layout_gravity="bottom"
-            android:background="@drawable/gradient_bottom_overlay" />
+            android:background="?attr/gradientBottomOverlay" />
 
         <!-- Additional subtle overlay for better contrast -->
         <View
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#20000000" />
+            android:background="?attr/colorFeaturedOverlay" />
 
         <!-- Movie Info Layout -->
         <LinearLayout
@@ -46,7 +46,7 @@
                 android:id="@+id/featuredTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@android:color/white"
+                android:textColor="?attr/colorInverseOnSurface"
                 android:textSize="28sp"
                 android:textStyle="bold"
                 android:maxLines="2"
@@ -70,7 +70,7 @@
                     android:id="@+id/featuredYear"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorInverseOnSurface"
                     android:textSize="16sp"
                     android:shadowColor="#80000000"
                     android:shadowDx="1"
@@ -89,7 +89,7 @@
                     android:id="@+id/featuredGenres"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#CCFFFFFF"
+                    android:textColor="?attr/colorInverseOnSurface"
                     android:textSize="14sp"
                     android:shadowColor="#80000000"
                     android:shadowDx="1"

@@ -1,6 +1,6 @@
 package com.example.watchbook.data.mapper
 
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.data.remote.dto.MovieDto
 import com.example.watchbook.domain.model.Movie
 

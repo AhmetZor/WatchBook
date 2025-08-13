@@ -13,6 +13,12 @@ import com.example.watchbook.domain.model.Review
 
 class ReviewsAdapter : ListAdapter<Review, ReviewsAdapter.ReviewViewHolder>(ReviewDiffCallback()) {
 
+    private var onToggle: (() -> Unit)? = null
+
+    fun setOnToggleListener(listener: () -> Unit) {
+        onToggle = listener
+    }
+
     private val expandedItems = mutableSetOf<String>()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ReviewViewHolder {
@@ -68,6 +74,7 @@ class ReviewsAdapter : ListAdapter<Review, ReviewsAdapter.ReviewViewHolder>(Revi
                 readMoreButton.setOnClickListener {
                     expandedItems.remove(review.id)
                     notifyItemChanged(bindingAdapterPosition)
+                    onToggle?.invoke()
                 }
             } else {
                 reviewContent.text = review.getShortContent(280)
@@ -80,6 +87,7 @@ class ReviewsAdapter : ListAdapter<Review, ReviewsAdapter.ReviewViewHolder>(Revi
                     readMoreButton.setOnClickListener {
                         expandedItems.add(review.id)
                         notifyItemChanged(bindingAdapterPosition)
+                        onToggle?.invoke()
                     }
                 }
             }

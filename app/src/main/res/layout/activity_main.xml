@@ -9,17 +9,16 @@
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/black"
-        android:paddingTop="40dp"
+        android:background="?attr/colorSurface"
         app:elevation="4dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="@android:color/black"
-            app:titleTextColor="@android:color/white"
-            app:navigationIconTint="@android:color/white"
+            android:background="?attr/colorSurface"
+            app:titleTextColor="?attr/colorOnSurface"
+            app:navigationIconTint="?attr/colorOnSurface"
             app:titleCentered="true" />
 
     </com.google.android.material.appbar.AppBarLayout>

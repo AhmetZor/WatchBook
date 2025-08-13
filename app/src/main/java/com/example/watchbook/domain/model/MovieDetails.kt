@@ -1,6 +1,6 @@
 package com.example.watchbook.domain.model
 
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 
 data class MovieDetails(
     val id: Int,

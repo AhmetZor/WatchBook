@@ -6,9 +6,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.MotionEvent
 import androidx.core.view.isVisible
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import com.example.watchbook.databinding.OverlayFullScreenMovieCardBinding
 import com.example.watchbook.domain.model.Movie
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import timber.log.Timber
 
 class FullScreenMovieCardManager(
@@ -20,6 +22,8 @@ class FullScreenMovieCardManager(
     private var currentMovie: Movie? = null
     private var onWatchStateChanged: ((Movie, WatchState) -> Unit)? = null
     private var onCardClicked: ((Movie) -> Unit)? = null
+    private var backPressedCallback: OnBackPressedCallback? = null
+    private var backDispatcherOwner: OnBackPressedDispatcherOwner? = null
     
     // Seamless touch tracking
     private var isSeamlessInteractionActive = false
@@ -61,6 +65,7 @@ class FullScreenMovieCardManager(
         
         // Show the overlay immediately
         overlayBinding?.root?.isVisible = true
+        registerBackPressedHandler()
         
         // Bind the movie data
         // Pass helpers via tag for rating/genres resolution inside the card
@@ -80,7 +85,7 @@ class FullScreenMovieCardManager(
         }
         
         // Set up listeners
-        overlayBinding?.fullScreenCard?.setOnWatchStateChanged { clickedMovie, watchState ->
+        overlayBinding?.fullScreenCard?.setOnWatchStateChanged { clickedMovie: com.example.watchbook.domain.model.Movie, watchState: com.example.watchbook.domain.model.WatchState ->
             Timber.d("FullScreenMovieCardManager: ${clickedMovie.title} marked as $watchState")
             onWatchStateChanged?.invoke(clickedMovie, watchState)
         }
@@ -248,22 +253,23 @@ class FullScreenMovieCardManager(
             parentView.requestDisallowInterceptTouchEvent(false)
             
             // Animate out
-            binding.fullScreenCard?.animate()
-                ?.alpha(0f)
-                ?.setDuration(200)
-                ?.withEndAction {
+            binding.fullScreenCard.animate()
+                .alpha(0f)
+                .setDuration(200)
+                .withEndAction {
                     binding.root.isVisible = false
-                    binding.fullScreenCard?.alpha = 1f
+                    binding.fullScreenCard.alpha = 1f
                 }
-                ?.start()
+                .start()
             
-            binding.backgroundOverlay?.animate()
-                ?.alpha(0f)
-                ?.setDuration(200)
-                ?.start()
+            binding.backgroundOverlay.animate()
+                .alpha(0f)
+                .setDuration(200)
+                .start()
         }
         
         isSeamlessInteractionActive = false
+        unregisterBackPressedHandler()
     }
     
     fun isShowing(): Boolean {
@@ -276,6 +282,34 @@ class FullScreenMovieCardManager(
             overlayBinding = null
         }
         isSeamlessInteractionActive = false
+        unregisterBackPressedHandler()
+    }
+
+    private fun registerBackPressedHandler() {
+        if (backPressedCallback != null) return
+        val owner = (parentView.context as? OnBackPressedDispatcherOwner)
+            ?: (context as? OnBackPressedDispatcherOwner)
+        backDispatcherOwner = owner
+        val callback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isShowing()) {
+                    hideFullScreenCard()
+                } else {
+                    // Pass through to next handler
+                    isEnabled = false
+                    backDispatcherOwner?.onBackPressedDispatcher?.onBackPressed()
+                }
+            }
+        }
+        backPressedCallback = callback
+        owner?.onBackPressedDispatcher?.addCallback(callback)
+    }
+
+    private fun unregisterBackPressedHandler() {
+        try {
+            backPressedCallback?.remove()
+        } catch (_: Exception) { }
+        backPressedCallback = null
     }
 }
 

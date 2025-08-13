@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="#333333"
+    app:cardBackgroundColor="?attr/colorSurfaceVariant"
     app:cardCornerRadius="8dp"
     app:cardElevation="2dp">
 
@@ -33,7 +33,7 @@
                     android:id="@+id/authorAvatar"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#555555"
+                    android:background="?attr/colorSurface"
                     android:scaleType="centerCrop"
                     tools:src="@drawable/ic_launcher_background" />
 
@@ -51,7 +51,7 @@
                     android:id="@+id/authorName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="13sp"
                     android:textStyle="bold"
                     tools:text="MovieCritic123" />
@@ -60,7 +60,7 @@
                     android:id="@+id/reviewDate"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#CCCCCC"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp"
                     tools:text="Jan 15, 2025" />
 
@@ -79,19 +79,12 @@
                 android:visibility="gone"
                 tools:visibility="visible">
 
-                <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:src="@drawable/ic_launcher_foreground"
-                    android:tint="#FFFF00"
-                    tools:ignore="UseAppTint" />
-
                 <TextView
                     android:id="@+id/reviewRating"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     tools:text="8.5" />
@@ -107,7 +100,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:lineSpacingExtra="2dp"
-            android:textColor="@android:color/white"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="13sp"
             android:maxLines="4"
             android:ellipsize="end"
@@ -124,7 +117,7 @@
             android:foreground="?android:attr/selectableItemBackground"
             android:padding="4dp"
             android:text="Read full review"
-            android:textColor="#FFFF00"
+            android:textColor="?attr/colorPrimary"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone"

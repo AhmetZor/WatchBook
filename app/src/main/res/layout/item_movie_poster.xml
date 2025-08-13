@@ -2,14 +2,13 @@
 <androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="100dp"
-    android:layout_height="150dp"
-    android:layout_marginEnd="8dp"
+    android:layout_width="120dp"
+    android:layout_height="180dp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?android:attr/selectableItemBackground"
-    app:cardCornerRadius="8dp"
-    app:cardElevation="4dp">
+    app:cardCornerRadius="12dp"
+    app:cardElevation="6dp">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -20,18 +19,20 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
+            android:contentDescription="@string/poster"
             tools:src="@drawable/ic_launcher_background" />
 
         <!-- Watched Badge -->
         <ImageView
             android:id="@+id/watchedBadge"
-            android:layout_width="250dp"
-            android:layout_height="250dp"
-            android:layout_gravity="center"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="6dp"
             android:visibility="gone"
             android:src="@drawable/ic_stamp_watched"
             android:scaleType="centerInside"
-            android:alpha="0.75"
+            android:alpha="0.9"
             android:contentDescription="Watched stamp"
             tools:visibility="visible" />
 

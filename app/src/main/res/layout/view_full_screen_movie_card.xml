@@ -30,14 +30,14 @@
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop"
                 android:contentDescription="@string/poster"
-                android:background="#F0F0F0"
+                android:background="?attr/colorSurface"
                 android:adjustViewBounds="true" />
 
-            <!-- Gradient overlay to improve text readability on poster -->
+            <!-- Gradient overlay to improve text readability on poster (soft-only for expanded card) -->
             <View
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@drawable/gradient_bottom_overlay"/>
+                android:background="@drawable/gradient_bottom_overlay_soft"/>
 
             <!-- Full-screen hue fade overlays (hidden by default) -->
             <View
@@ -76,7 +76,7 @@
                     android:layout_height="wrap_content"
                     android:text="Movie Title"
                     android:textSize="22sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorInverseOnSurface"
                     android:textStyle="bold"
                     android:maxLines="2"
                     android:ellipsize="end" />
@@ -93,7 +93,7 @@
                         android:layout_height="wrap_content"
                         android:text="2024"
                         android:textSize="14sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorInverseOnSurface"
                         android:alpha="0.85" />
 
                     <TextView
@@ -101,7 +101,7 @@
                         android:layout_height="wrap_content"
                         android:text=" • "
                         android:textSize="14sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorInverseOnSurface"
                         android:alpha="0.85" />
 
                     <TextView
@@ -110,7 +110,7 @@
                         android:layout_height="wrap_content"
                         android:text="8.5"
                         android:textSize="14sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorInverseOnSurface"
                         android:alpha="0.85" />
 
                     <TextView
@@ -118,7 +118,7 @@
                         android:layout_height="wrap_content"
                         android:text=" • "
                         android:textSize="14sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorInverseOnSurface"
                         android:alpha="0.85" />
 
                     <TextView
@@ -128,8 +128,8 @@
                         android:layout_weight="1"
                         android:layout_marginStart="2dp"
                         android:text=""
-                        android:textSize="13sp"
-                        android:textColor="@android:color/white"
+                    android:textSize="13sp"
+                    android:textColor="?attr/colorInverseOnSurface"
                         android:alpha="0.8"
                         android:ellipsize="end"
                         android:maxLines="1" />
@@ -152,7 +152,7 @@
                     android:layout_height="wrap_content"
                     android:text="Watched"
                     android:textSize="16sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -170,7 +170,7 @@
                     android:layout_height="wrap_content"
                     android:text="Will Watch"
                     android:textSize="16sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -179,7 +179,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal|bottom"
-                android:layout_marginBottom="32dp"
+                android:layout_marginBottom="96dp"
                 android:orientation="vertical"
                 android:gravity="center"
                 android:alpha="0.0">
@@ -188,7 +188,7 @@
                     android:layout_height="wrap_content"
                     android:text="Not Interested"
                     android:textSize="16sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -201,7 +201,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="16dp"
-            android:background="#CC000000">
+                android:background="#99000000">
 
             <TextView
                 android:id="@+id/movieOverview"

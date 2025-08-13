@@ -41,6 +41,8 @@ class SearchViewModel @Inject constructor(
     // UI states
     private val _isFiltersExpanded = MutableStateFlow(false)
     val isFiltersExpanded: StateFlow<Boolean> = _isFiltersExpanded
+    private val _isSortExpanded = MutableStateFlow(false)
+    val isSortExpanded: StateFlow<Boolean> = _isSortExpanded
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -62,7 +64,7 @@ class SearchViewModel @Inject constructor(
     val errorMessage: StateFlow<String?> = _errorMessage
 
     /** Reactive search results that update when search query changes */
-    @OptIn(ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     val searchResults: Flow<PagingData<Movie>> = _searchQuery
         .debounce(300)
         .distinctUntilChanged()
@@ -130,6 +132,19 @@ class SearchViewModel @Inject constructor(
     /** Toggle filter panel visibility */
     fun toggleFilters() {
         _isFiltersExpanded.value = !_isFiltersExpanded.value
+        if (_isFiltersExpanded.value) {
+            // Close sort if opening filters
+            _isSortExpanded.value = false
+        }
+    }
+
+    /** Toggle sort panel visibility */
+    fun toggleSort() {
+        _isSortExpanded.value = !_isSortExpanded.value
+        if (_isSortExpanded.value) {
+            // Close filters if opening sort
+            _isFiltersExpanded.value = false
+        }
     }
 
     /** Clear all filters */
@@ -150,6 +165,12 @@ class SearchViewModel @Inject constructor(
     fun applySearch() {
         updateSearchQuery()
         _isFiltersExpanded.value = false
+    }
+
+    /** Apply current sorting from panel */
+    fun applySort() {
+        updateSearchQuery()
+        _isSortExpanded.value = false
     }
 
     /** Quick filter functions */
@@ -194,7 +215,7 @@ class SearchViewModel @Inject constructor(
     }
 
     // Enhanced method to set specific watch state
-    fun setMovieWatchState(movie: Movie, watchState: com.example.watchbook.data.local.entity.WatchState) {
+    fun setMovieWatchState(movie: Movie, watchState: com.example.watchbook.domain.model.WatchState) {
         viewModelScope.launch {
             try {
                 val success = movieRepository.setMovieWatchState(movie.id, watchState)

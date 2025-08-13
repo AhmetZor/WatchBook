@@ -10,7 +10,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.databinding.ItemMovieStampGridBinding
 import com.example.watchbook.domain.model.Movie
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.utils.MovieDiffUtil
 import com.example.watchbook.utils.HapticUtils
 import com.example.watchbook.utils.ImageLoader

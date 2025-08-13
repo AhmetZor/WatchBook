@@ -52,35 +52,6 @@
 
     </LinearLayout>
 
-    <!-- Bottom action bar for multi-select actions -->
-    <LinearLayout
-        android:id="@+id/bottomActionBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:orientation="horizontal"
-        android:padding="12dp"
-        android:background="@android:color/transparent"
-        android:gravity="end"
-        android:visibility="gone">
-
-        <Button
-            android:id="@+id/btnMoveToWatched"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Move to Watched"
-            android:visibility="gone" />
-
-        <Space
-            android:layout_width="12dp"
-            android:layout_height="0dp" />
-
-        <Button
-            android:id="@+id/btnRemove"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Remove" />
-
-    </LinearLayout>
+    
 
 </FrameLayout>

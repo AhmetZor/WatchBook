@@ -10,7 +10,7 @@ import com.example.watchbook.databinding.ViewMovieCardBinding
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.utils.HapticUtils
 import com.example.watchbook.utils.ImageLoader
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.pow

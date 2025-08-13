@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayoutMediator
+import kotlin.math.max
 import coil.load
 import com.example.watchbook.R
 import com.example.watchbook.MainActivity
@@ -28,11 +29,15 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.utils.YouTubePlayerTracker
+import androidx.activity.addCallback
+import androidx.core.view.doOnLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Calendar
+import java.util.Locale
 
 @AndroidEntryPoint
 class DetailFragment : Fragment() {
@@ -42,6 +47,7 @@ class DetailFragment : Fragment() {
     
     private var movieIdArg: Int = -1
     private val viewModel: DetailViewModel by viewModels()
+    @javax.inject.Inject lateinit var providerNavigator: ProviderNavigator
 
     // UI Components accessed via binding
     private val loadingOverlay get() = binding.loadingOverlay
@@ -50,6 +56,7 @@ class DetailFragment : Fragment() {
     private val noTrailerOverlay get() = binding.noTrailerOverlay
     private val playTrailerButton get() = binding.playTrailerButton
     private val trailerFadeOverlay get() = binding.trailerFadeOverlay
+    private val fullscreenButton get() = binding.fullscreenButton
     // Single action button with expandable menu
     private val actionStateButton get() = binding.actionStateButton
     private val watchStateMenu get() = binding.watchStateMenu
@@ -68,6 +75,8 @@ class DetailFragment : Fragment() {
     // YouTube Player
     private var youtubePlayer: YouTubePlayer? = null
     private var currentVideoId: String? = null
+    private var isPlayerFullScreen: Boolean = false
+    private val youTubeTracker = YouTubePlayerTracker()
 
     // Adapters
     private lateinit var relatedMoviesAdapter: RelatedMoviesAdapter
@@ -105,9 +114,19 @@ class DetailFragment : Fragment() {
         setupListeners()
         observeState()
         setupYouTubePlayer()
+        parentFragmentManager.setFragmentResultListener("yt_fullscreen_result", viewLifecycleOwner) { _, bundle ->
+            val lastSecond = bundle.getFloat("lastSecond", -1f)
+            if (lastSecond >= 0f) {
+                youtubePlayer?.seekTo(lastSecond)
+            }
+        }
+        adjustTrailerContainerAspectRatio()
         
         // Load movie details
         viewModel.bind(movieIdArg)
+
+        // Ensure initial correct height for the current page once laid out
+        bottomViewPager.post { updateBottomViewPagerHeight() }
     }
     
 
@@ -120,7 +139,12 @@ class DetailFragment : Fragment() {
             isWatched = { _ -> false }
         )
         castAdapter = CastAdapter()
-        reviewsAdapter = ReviewsAdapter()
+        reviewsAdapter = ReviewsAdapter().also { adapter ->
+            adapter.setOnToggleListener {
+                // Re-measure the bottom pager to accommodate expanded/collapsed item
+                bottomViewPager.post { updateBottomViewPagerHeight() }
+            }
+        }
 
         bottomViewPager.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun getItemCount(): Int = 3
@@ -138,10 +162,30 @@ class DetailFragment : Fragment() {
                     0 -> {
                         val rv = RecyclerView(context).apply {
                             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
-                            layoutManager = GridLayoutManager(context, 3)
+                            layoutManager = GridLayoutManager(context, 3).apply {
+                                // Center items by making the last row items spaced evenly
+                                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                                    override fun getSpanSize(position: Int): Int {
+                                        // Default each item is 1 span
+                                        return 1
+                                    }
+                                }
+                            }
                             adapter = relatedMoviesAdapter
                             clipToPadding = false
-                            setPadding(16, 0, 16, 0)
+                            // Equal side padding; no per-item margin to allow even centering
+                            setPadding(24, 0, 24, 0)
+                            addItemDecoration(object : RecyclerView.ItemDecoration() {
+                                override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                                    val position = parent.getChildAdapterPosition(view)
+                                    val spanCount = 3
+                                    val column = position % spanCount
+                                    val spacing = 12
+                                    outRect.left = spacing - column * spacing / spanCount
+                                    outRect.right = (column + 1) * spacing / spanCount
+                                    outRect.bottom = 24
+                                }
+                            })
                             isNestedScrollingEnabled = false
                         }
                         frame.addView(rv)
@@ -179,33 +223,36 @@ class DetailFragment : Fragment() {
                 else -> "Reviews"
             }
         }.attach()
+
+        // Update height after initial attach
+        bottomViewPager.post { updateBottomViewPagerHeight() }
     }
 
     private fun setupListeners() {
         // Main action button: expand menu when no state; delete when a state is set
         actionStateButton.setOnClickListener {
             val current = viewModel.state.value.movieDetails?.watchState
-                ?: com.example.watchbook.data.local.entity.WatchState.NONE
-            if (current == com.example.watchbook.data.local.entity.WatchState.NONE) {
+                ?: com.example.watchbook.domain.model.WatchState.NONE
+            if (current == com.example.watchbook.domain.model.WatchState.NONE) {
                 watchStateMenu.isVisible = !watchStateMenu.isVisible
             } else {
                 // Delete from the current list
-                viewModel.setWatchState(com.example.watchbook.data.local.entity.WatchState.NONE)
+                viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.NONE)
                 watchStateMenu.isVisible = false
             }
         }
 
         // Menu buttons to set state
         menuWillWatchButton.setOnClickListener {
-            viewModel.setWatchState(com.example.watchbook.data.local.entity.WatchState.WILL_WATCH)
+            viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.WILL_WATCH)
             watchStateMenu.isVisible = false
         }
         menuWatchedButton.setOnClickListener {
-            viewModel.setWatchState(com.example.watchbook.data.local.entity.WatchState.WATCHED)
+            viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.WATCHED)
             watchStateMenu.isVisible = false
         }
         menuNotInterestedButton.setOnClickListener {
-            viewModel.setWatchState(com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED)
+            viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.NOT_INTERESTED)
             watchStateMenu.isVisible = false
         }
 
@@ -232,6 +279,7 @@ class DetailFragment : Fragment() {
                     1 -> viewModel.selectBottomTab(DetailBottomTab.CAST)
                     2 -> viewModel.selectBottomTab(DetailBottomTab.REVIEWS)
                 }
+                bottomViewPager.post { updateBottomViewPagerHeight() }
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
@@ -252,6 +300,15 @@ class DetailFragment : Fragment() {
         playTrailerButton.setOnClickListener {
             viewModel.playTrailer()
         }
+
+        // Fullscreen button opens dialog at current playback position
+        fullscreenButton.setOnClickListener {
+            val videoId = currentVideoId ?: return@setOnClickListener
+            val start = youTubeTracker.currentSecond
+            YouTubeFullscreenDialogFragment.newInstance(videoId, start)
+                .show(parentFragmentManager, "yt_fullscreen")
+        }
+
     }
 
     private fun setupYouTubePlayer() {
@@ -260,6 +317,7 @@ class DetailFragment : Fragment() {
         youtubePlayerView.addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
             override fun onReady(youTubePlayer: YouTubePlayer) {
                 youtubePlayer = youTubePlayer
+                youTubePlayer.addListener(youTubeTracker)
                 Timber.d("YouTube player is ready")
                 
                 // Load video if we have one
@@ -279,6 +337,21 @@ class DetailFragment : Fragment() {
             }
         })
     }
+
+    private fun adjustTrailerContainerAspectRatio() {
+        val container = binding.trailerContainer
+        container.doOnLayout {
+            val width = it.width
+            if (width > 0) {
+                val desiredHeight = (width * 9f / 16f).toInt()
+                if (container.layoutParams.height != desiredHeight) {
+                    container.layoutParams = container.layoutParams.apply { height = desiredHeight }
+                }
+            }
+        }
+    }
+
+    // Fullscreen handled via dedicated dialog fragment instead of player API
 
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -338,37 +411,50 @@ class DetailFragment : Fragment() {
             chip.text = "★ ${String.format("%.1f", movieDetails.voteAverage)} (${movieDetails.voteCount})"
         }
         binding.root.findViewById<TextView>(R.id.originalLanguageChip)?.let { chip ->
-            chip.text = movieDetails.originalLanguageCode.uppercase()
+            chip.text = getLanguageDisplayName(movieDetails.originalLanguageCode)
         }
         renderProviders(movieDetails)
     }
 
-    private fun updateActionButtonForState(state: com.example.watchbook.data.local.entity.WatchState) {
+    private fun getLanguageDisplayName(code: String?): String {
+        if (code.isNullOrBlank()) return "Unknown"
+        return try {
+            val language = Locale(code.lowercase(Locale.ROOT))
+            val name = language.getDisplayLanguage(Locale.ENGLISH)
+            if (name.isNullOrBlank()) code.uppercase(Locale.ROOT) else name.replaceFirstChar { c ->
+                if (c.isLowerCase()) c.titlecase(Locale.ENGLISH) else c.toString()
+            }
+        } catch (_: Exception) {
+            code.uppercase(Locale.ROOT)
+        }
+    }
+
+    private fun updateActionButtonForState(state: com.example.watchbook.domain.model.WatchState) {
         val actionStateButton = binding.actionStateButton
         val watchStateMenu = binding.watchStateMenu
         when (state) {
-            com.example.watchbook.data.local.entity.WatchState.NONE -> {
+            com.example.watchbook.domain.model.WatchState.NONE -> {
                 actionStateButton.text = "Add to list"
                 actionStateButton.setIconResource(com.example.watchbook.R.drawable.ic_add)
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.holo_orange_light, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.black, null))
                 watchStateMenu.isVisible = false
             }
-            com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> {
+            com.example.watchbook.domain.model.WatchState.WILL_WATCH -> {
                 actionStateButton.text = "Delete from Will Watch"
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
                 watchStateMenu.isVisible = false
             }
-            com.example.watchbook.data.local.entity.WatchState.WATCHED -> {
+            com.example.watchbook.domain.model.WatchState.WATCHED -> {
                 actionStateButton.text = "Delete from Watched"
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
                 watchStateMenu.isVisible = false
             }
-            com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> {
+            com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> {
                 actionStateButton.text = "Delete from Not Interested"
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
@@ -388,6 +474,8 @@ class DetailFragment : Fragment() {
                 trailerFadeOverlay.isVisible = false
                 playTrailerButton.isVisible = false
                 noTrailerOverlay.isVisible = false
+                fullscreenButton.isVisible = true
+                
                 // When playing, push title fully below trailer
                 (movieTitle.layoutParams as ViewGroup.MarginLayoutParams).apply {
                     topMargin = resources.getDimensionPixelSize(R.dimen.detail_title_margin_playing)
@@ -406,6 +494,8 @@ class DetailFragment : Fragment() {
                 trailerFadeOverlay.isVisible = true
                 playTrailerButton.isVisible = true
                 noTrailerOverlay.isVisible = false
+                fullscreenButton.isVisible = false
+                
                 // Overlap title with trailer a bit
                 (movieTitle.layoutParams as ViewGroup.MarginLayoutParams).apply {
                     topMargin = resources.getDimensionPixelSize(R.dimen.detail_title_margin_overlapping)
@@ -416,6 +506,8 @@ class DetailFragment : Fragment() {
             // Show backdrop image fallback and hide play button if no trailer
             playTrailerButton.isVisible = false
             trailerFadeOverlay.isVisible = false
+            fullscreenButton.isVisible = false
+            
             showBackdropFallback(state)
         }
     }
@@ -462,10 +554,11 @@ class DetailFragment : Fragment() {
         movieDetails.genres.forEach { genre ->
             val chip = Chip(requireContext()).apply {
                 text = genre.name
-                setChipBackgroundColorResource(android.R.color.transparent)
-                setTextColor(resources.getColor(android.R.color.white, null))
-                chipStrokeWidth = 2f
-                chipStrokeColor = resources.getColorStateList(android.R.color.white, null)
+                setChipBackgroundColorResource(com.example.watchbook.R.color.chip_surface_bg)
+                setTextColor(androidx.core.content.ContextCompat.getColor(context, com.example.watchbook.R.color.chip_surface_text))
+                chipStrokeWidth = (resources.displayMetrics.density * 1)
+                val outline = com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutline)
+                chipStrokeColor = android.content.res.ColorStateList.valueOf(outline)
                 setOnClickListener {
                     navigateToSearchWithGenre(genre.id, genre.name)
                 }
@@ -513,85 +606,8 @@ class DetailFragment : Fragment() {
         }
     }
 
-    private fun openProviderLink(url: String?) {
-        if (url.isNullOrBlank()) {
-            Timber.w("No provider link available to open")
-            return
-        }
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            startActivity(intent)
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to open provider link: $url")
-        }
-    }
-
     private fun openProviderApp(provider: com.example.watchbook.domain.model.WatchProvider, fallbackUrl: String?) {
-        val lower = provider.name.lowercase()
-        val (packages, deepLinkUrl) = getProviderPackagesAndDeepLink(lower)
-
-        // 1) Try App Links via https with setPackage
-        if (deepLinkUrl != null) {
-            for (pkg in packages) {
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUrl)).apply { setPackage(pkg) }
-                    if (intent.resolveActivity(requireContext().packageManager) != null) {
-                        startActivity(intent)
-                        return
-                    }
-                } catch (_: Exception) { }
-            }
-        }
-
-        // 2) Try to launch the app normally
-        for (pkg in packages) {
-            try {
-                val intent = requireContext().packageManager.getLaunchIntentForPackage(pkg)
-                if (intent != null) {
-                    startActivity(intent)
-                    return
-                }
-            } catch (_: Exception) { }
-        }
-
-        // 3) Play Store fallback
-        val firstCandidate = packages.firstOrNull()
-        if (firstCandidate != null) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$firstCandidate")))
-                return
-            } catch (_: Exception) {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$firstCandidate")))
-                    return
-                } catch (_: Exception) { }
-            }
-        }
-
-        // 4) Web link fallback
-        openProviderLink(fallbackUrl)
-    }
-
-    private fun getProviderPackagesAndDeepLink(providerNameLower: String): Pair<List<String>, String?> {
-        return when {
-            providerNameLower.contains("netflix") -> listOf("com.netflix.mediaclient") to "https://www.netflix.com/"
-            providerNameLower.contains("prime") || providerNameLower.contains("amazon") -> listOf("com.amazon.avod.thirdpartyclient") to "https://www.primevideo.com/"
-            providerNameLower.contains("disney") -> listOf("com.disney.disneyplus") to "https://www.disneyplus.com/"
-            providerNameLower.contains("hulu") -> listOf("com.hulu.plus") to "https://www.hulu.com/"
-            providerNameLower.contains("max") || providerNameLower.contains("hbo") -> listOf("com.wbd.stream", "com.hbo.hbomax") to "https://play.max.com/"
-            providerNameLower.contains("youtube tv") -> listOf("com.google.android.apps.youtube.unplugged") to "https://tv.youtube.com/"
-            providerNameLower.contains("youtube") -> listOf("com.google.android.youtube") to "https://www.youtube.com/"
-            providerNameLower.contains("google play") || providerNameLower.contains("google tv") -> listOf("com.google.android.videos") to "https://play.google.com/store/movies"
-            providerNameLower.contains("peacock") -> listOf("com.peacocktv.peacockandroid") to "https://www.peacocktv.com/"
-            providerNameLower.contains("paramount") -> listOf("com.cbs.app", "com.cbs.ott", "com.cbs.ca") to "https://www.paramountplus.com/"
-            providerNameLower.contains("tubi") -> listOf("com.tubitv") to "https://tubitv.com/"
-            providerNameLower.contains("rakuten") -> listOf("com.rakuten.tv") to "https://rakuten.tv/"
-            providerNameLower.contains("mubi") -> listOf("com.mubi") to "https://mubi.com/"
-            providerNameLower.contains("crunchyroll") -> listOf("com.crunchyroll.crunchyroid") to "https://www.crunchyroll.com/"
-            providerNameLower.contains("starz") -> listOf("com.starz.starzplay") to "https://www.starz.com/"
-            providerNameLower.contains("apple tv") || providerNameLower.contains("itunes") -> emptyList<String>() to "https://tv.apple.com/"
-            else -> emptyList<String>() to null
-        }
+        providerNavigator.openProvider(provider, fallbackUrl)
     }
 
     private fun renderBottomContent(state: DetailUiState) {
@@ -607,6 +623,24 @@ class DetailFragment : Fragment() {
 
         // Update Reviews tab title with count
         bottomTabLayout.getTabAt(2)?.text = "Reviews (${state.reviews.size})"
+
+        // Adjust height after data updates
+        bottomViewPager.post { updateBottomViewPagerHeight() }
+    }
+
+    private fun updateBottomViewPagerHeight() {
+        val current = bottomViewPager.getChildAt(0) as? RecyclerView ?: return
+        val currentView = current.layoutManager?.findViewByPosition(bottomViewPager.currentItem) as? FrameLayout
+            ?: return
+        // Measure child height
+        currentView.measure(
+            View.MeasureSpec.makeMeasureSpec(bottomViewPager.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val newHeight = currentView.measuredHeight.coerceAtLeast(1)
+        if (bottomViewPager.layoutParams.height != newHeight) {
+            bottomViewPager.layoutParams = bottomViewPager.layoutParams.apply { height = newHeight }
+        }
     }
 
     private fun navigateToMovieDetail(movieId: Int) {

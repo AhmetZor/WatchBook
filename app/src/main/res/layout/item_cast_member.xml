@@ -19,7 +19,7 @@
             android:id="@+id/profileImage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#333333"
+            android:background="?attr/colorSurfaceVariant"
             android:scaleType="centerCrop"
             tools:src="@drawable/ic_launcher_background" />
 
@@ -34,7 +34,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="@android:color/white"
+        android:textColor="?attr/colorOnSurface"
         android:textSize="12sp"
         android:textStyle="bold"
         tools:text="Jay Baruchel" />
@@ -48,7 +48,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#CCCCCC"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="10sp"
         tools:text="Hiccup" />
 

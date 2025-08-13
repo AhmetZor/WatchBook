@@ -26,5 +26,6 @@ object DatabaseModule {
     }
 
     @Provides
+    @Singleton
     fun provideMovieStatusDao(database: AppDatabase) = database.movieStatusDao()
 }

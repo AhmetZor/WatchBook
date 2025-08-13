@@ -184,10 +184,10 @@ class HomeFragment : Fragment() {
             onWatchStateChanged = { movie, state -> vm.setMovieWatchState(movie, state) },
             resolveWatchState = { id ->
                 when {
-                    vm.watchedMovieIds.value.contains(id) -> com.example.watchbook.data.local.entity.WatchState.WATCHED
-                    vm.willWatchMovieIds.value.contains(id) -> com.example.watchbook.data.local.entity.WatchState.WILL_WATCH
-                    vm.notInterestedMovieIds.value.contains(id) -> com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED
-                    else -> com.example.watchbook.data.local.entity.WatchState.NONE
+                    vm.watchedMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.WATCHED
+                    vm.willWatchMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.WILL_WATCH
+                    vm.notInterestedMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.NOT_INTERESTED
+                    else -> com.example.watchbook.domain.model.WatchState.NONE
                 }
             }
         )
@@ -703,8 +703,8 @@ class HomeFragment : Fragment() {
     private fun setupScrollListener() {
         // Keep a stable toolbar background to prevent flicker during navigation
         val toolbar = (requireActivity() as MainActivity).getToolbar()
-        val black = androidx.core.content.ContextCompat.getColor(requireContext(), android.R.color.black)
-        toolbar.setBackgroundColor(black)
+        val surface = com.google.android.material.color.MaterialColors.getColor(toolbar, com.google.android.material.R.attr.colorSurface)
+        toolbar.setBackgroundColor(surface)
         sectionsBinding.scrollContent.setOnScrollChangeListener(null as NestedScrollView.OnScrollChangeListener?)
     }
     

@@ -8,7 +8,7 @@ import androidx.core.view.isVisible
 import com.example.watchbook.databinding.ViewFullScreenMovieCardBinding
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.utils.ImageLoader
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.pow
@@ -61,9 +61,9 @@ class FullScreenMovieCard @JvmOverloads constructor(
         when {
             abs(deltaX) > abs(deltaY) && deltaX < -80f -> { // require more horizontal intent for left
                 // Dragging left (Watched)
-                binding.leftHint.alpha = normalizedDistance
-                binding.rightHint.alpha = 0f
-                binding.bottomHint.alpha = 0f
+                binding.leftHint?.alpha = normalizedDistance
+                binding.rightHint?.alpha = 0f
+                binding.bottomHint?.alpha = 0f
                 // Full-screen hue fade responsiveness (left)
                 binding.leftEdgeOverlay.alpha = normalizedDistance
                 binding.rightEdgeOverlay.alpha = 0f
@@ -71,27 +71,27 @@ class FullScreenMovieCard @JvmOverloads constructor(
             }
             abs(deltaX) > abs(deltaY) && deltaX > 80f -> { // require more horizontal intent for right
                 // Dragging right (Will Watch)
-                binding.leftHint.alpha = 0f
-                binding.rightHint.alpha = normalizedDistance
-                binding.bottomHint.alpha = 0f
+                binding.leftHint?.alpha = 0f
+                binding.rightHint?.alpha = normalizedDistance
+                binding.bottomHint?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = normalizedDistance
                 binding.bottomEdgeOverlay.alpha = 0f
             }
             deltaY > 220f -> { // dramatically harder to trigger "Not Interested"
                 // Dragging down (Not Interested)
-                binding.leftHint.alpha = 0f
-                binding.rightHint.alpha = 0f
-                binding.bottomHint.alpha = normalizedDistance
+                binding.leftHint?.alpha = 0f
+                binding.rightHint?.alpha = 0f
+                binding.bottomHint?.alpha = normalizedDistance
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = normalizedDistance
             }
             else -> {
                 // Near center
-                binding.leftHint.alpha = 0f
-                binding.rightHint.alpha = 0f
-                binding.bottomHint.alpha = 0f
+                binding.leftHint?.alpha = 0f
+                binding.rightHint?.alpha = 0f
+                binding.bottomHint?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = 0f
@@ -218,9 +218,9 @@ class FullScreenMovieCard @JvmOverloads constructor(
                     .start()
                 
                 // Hide all hints and overlays
-                binding.leftHint.alpha = 0f
-                binding.rightHint.alpha = 0f
-                binding.bottomHint.alpha = 0f
+                binding.leftHint?.alpha = 0f
+                binding.rightHint?.alpha = 0f
+                binding.bottomHint?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = 0f
@@ -244,9 +244,9 @@ class FullScreenMovieCard @JvmOverloads constructor(
         binding.infoPanel.alpha = 0.95f
         
         // Hide hints initially
-        binding.leftHint.alpha = 0f
-        binding.rightHint.alpha = 0f
-        binding.bottomHint.alpha = 0f
+        binding.leftHint?.alpha = 0f
+        binding.rightHint?.alpha = 0f
+        binding.bottomHint?.alpha = 0f
         
         // Load high-resolution movie poster with larger size for quality/perf balance
         ImageLoader.loadMoviePoster(binding.moviePoster, movie.posterPath, ImageLoader.SIZE_W780)

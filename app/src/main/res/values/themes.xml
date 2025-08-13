@@ -1,9 +1,21 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Base.Theme.WatchBook" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <!-- Light theme tokens -->
+        <item name="colorPrimary">@android:color/black</item>
+        <item name="colorSecondary">@android:color/black</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSurface">@android:color/white</item>
+        <item name="colorOnSurface">#222222</item>
+        <item name="colorSurfaceVariant">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#555555</item>
+        <item name="colorOutline">#DDDDDD</item>
+        <item name="gradientBottomOverlay">@drawable/gradient_bottom_overlay_light</item>
+        <item name="toolbarStyle">@style/Widget.WatchBook.Toolbar</item>
+        <item name="colorInverseOnSurface">@color/inverse_on_surface</item>
+        <item name="colorFeaturedOverlay">@color/featured_overlay_light</item>
     </style>
 
     <style name="Theme.WatchBook" parent="Base.Theme.WatchBook" />
+
 </resources>

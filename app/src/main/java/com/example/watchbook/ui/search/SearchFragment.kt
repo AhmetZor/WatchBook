@@ -15,16 +15,16 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.paging.LoadState
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.R
 import com.example.watchbook.MainActivity
 import com.example.watchbook.databinding.FragmentSearchBinding
-import com.example.watchbook.databinding.LayoutSearchFiltersBinding
-import com.example.watchbook.databinding.DialogSortBinding
+// Filter/sort bindings are owned by header adapter now
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.ui.common.LoadStateAdapter
 import com.example.watchbook.ui.components.FullScreenMovieCardManager
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
+// No direct Material components used here for panels
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -36,15 +36,14 @@ class SearchFragment : Fragment() {
     private val args: SearchFragmentArgs by navArgs()
     private val viewModel: SearchViewModel by viewModels()
     private lateinit var searchAdapter: SearchMoviesAdapter
+    private lateinit var headerAdapter: SearchHeaderAdapter
     private lateinit var fullScreenManager: FullScreenMovieCardManager
 
     // ViewBinding
     private var _binding: FragmentSearchBinding? = null
     private val binding get() = _binding!!
     
-    // Filter binding for the included layout
-    private var _filterBinding: LayoutSearchFiltersBinding? = null
-    private val filterBinding get() = _filterBinding!!
+    // Panels are in the header adapter; no direct bindings here
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -52,7 +51,7 @@ class SearchFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentSearchBinding.inflate(inflater, container, false)
-        _filterBinding = LayoutSearchFiltersBinding.bind(binding.filterPanel.getChildAt(0))
+        // Filter and sort bindings are now managed inside header adapter
         return binding.root
     }
 
@@ -72,7 +71,7 @@ class SearchFragment : Fragment() {
         setupAdapter()
         setupRecyclerView()
         setupSearchInput()
-        setupFilterPanel()
+        // Panels are handled in header, no local setup needed
         observeViewModel()
 
         // Apply any pre-selected filters passed via navigation
@@ -86,7 +85,7 @@ class SearchFragment : Fragment() {
             fullScreenManager.destroy()
         }
         _binding = null
-        _filterBinding = null
+        // No panel bindings to clear
     }
 
     private fun handlePreSelectedFilters() {
@@ -133,7 +132,7 @@ class SearchFragment : Fragment() {
             }
         }
 
-        val watchStateChangedHandler = { movie: Movie, watchState: com.example.watchbook.data.local.entity.WatchState ->
+        val watchStateChangedHandler = { movie: Movie, watchState: com.example.watchbook.domain.model.WatchState ->
             Timber.d("Watch state changed for movie: ${movie.title} to $watchState")
             viewModel.setMovieWatchState(movie, watchState)
         }
@@ -146,10 +145,72 @@ class SearchFragment : Fragment() {
     }
 
     private fun setupRecyclerView() {
+        headerAdapter = SearchHeaderAdapter(object : SearchHeaderAdapter.Callbacks {
+            override fun onApplySort(sorting: SearchSorting) {
+                viewModel.updateSorting(sorting)
+                viewModel.applySort()
+            }
+
+            override fun onResetSort() {
+                viewModel.updateSorting(SearchSorting())
+            }
+
+            override fun onYearRangeChanged(range: IntRange?) {
+                viewModel.updateYearRange(range)
+            }
+
+            override fun onLengthRangeChanged(range: IntRange?) {
+                viewModel.updateLengthRange(range)
+            }
+
+            override fun onApplyFilters() {
+                viewModel.applySearch()
+            }
+
+            override fun onResetFilters() {
+                resetAllFilters()
+            }
+
+            override fun onAddGenre() {
+                showGenreSelectionDialog()
+            }
+
+            override fun onAddProvider() {
+                showStreamingProviderSelectionDialog()
+            }
+
+            override fun onAddCountry() {
+                showCountrySelectionDialog()
+            }
+
+            override fun onAddMovieStatus() {
+                showMovieStatusSelectionDialog()
+            }
+
+            override fun onRemoveGenre(id: Int) {
+                viewModel.removeGenreFilter(id)
+            }
+
+            override fun onRemoveProvider(id: Int) {
+                viewModel.removeStreamingProviderFilter(id)
+            }
+
+            override fun onRemoveCountry(code: String) {
+                viewModel.removeCountryFilter(code)
+            }
+
+            override fun onRemoveMovieStatus(status: MovieStatus) {
+                viewModel.removeMovieStatusFilter(status)
+            }
+        })
+
+        val concat = ConcatAdapter(
+            headerAdapter,
+            searchAdapter.withLoadStateFooter(footer = LoadStateAdapter { searchAdapter.retry() })
+        )
+
         binding.searchResultsRecycler.apply {
-            adapter = searchAdapter.withLoadStateFooter(
-                footer = LoadStateAdapter { searchAdapter.retry() }
-            )
+            adapter = concat
             layoutManager = LinearLayoutManager(context)
         }
     }
@@ -177,83 +238,14 @@ class SearchFragment : Fragment() {
         }
 
         filterBtn.setOnClickListener { viewModel.toggleFilters() }
-        sortBtn.setOnClickListener { showSortDialog() }
+        sortBtn.setOnClickListener { viewModel.toggleSort() }
     }
 
-    private fun setupFilterPanel() {
-        // filter toggle is now on toolbar button
-
-        // Set up text watchers for year range
-        filterBinding.minYearInput.addTextChangedListener { _ ->
-            updateYearRange()
-        }
-        
-        filterBinding.maxYearInput.addTextChangedListener { _ ->
-            updateYearRange()
-        }
-
-        // Set up text watchers for length range  
-        filterBinding.minLengthInput.addTextChangedListener { _ ->
-            updateLengthRange()
-        }
-        
-        filterBinding.maxLengthInput.addTextChangedListener { _ ->
-            updateLengthRange()
-        }
-
-        // Apply filters button
-        filterBinding.applyFiltersButton.setOnClickListener {
-            viewModel.applySearch()
-        }
-
-        // Reset filters button
-        filterBinding.resetFiltersButton.setOnClickListener {
-            resetAllFilters()
-        }
-        
-        // Add a complete reset button for debugging
-        filterBinding.resetFiltersButton.setOnLongClickListener {
-            Timber.d("Long press on reset button - complete search reset")
-            viewModel.resetSearch()
-            true
-        }
-        
-        // Setup add buttons
-        setupAddButtons()
-        
-        // Set initial add button visibility
-        updateAddButtonVisibility(viewModel.filters.value)
-    }
-
-    private fun updateYearRange() {
-        val minYear = filterBinding.minYearInput.text.toString().toIntOrNull()
-        val maxYear = filterBinding.maxYearInput.text.toString().toIntOrNull()
-        
-        val range = when {
-            minYear != null && maxYear != null -> minYear..maxYear
-            minYear != null -> minYear..2030 // Default max
-            maxYear != null -> 1900..maxYear // Default min
-            else -> null
-        }
-        
-        viewModel.updateYearRange(range)
-    }
-
-    private fun updateLengthRange() {
-        val minLength = filterBinding.minLengthInput.text.toString().toIntOrNull()
-        val maxLength = filterBinding.maxLengthInput.text.toString().toIntOrNull()
-        
-        val range = when {
-            minLength != null && maxLength != null -> minLength..maxLength
-            minLength != null -> minLength..500 // Default max
-            maxLength != null -> 0..maxLength // Default min
-            else -> null
-        }
-        
-        viewModel.updateLengthRange(range)
-    }
+    private fun setupFilterPanel() { /* handled by header adapter */ }
 
     private fun setupSortButton() { /* no-op; handled by toolbar */ }
+
+    private fun setupSortPanel() { /* handled by header adapter */ }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -268,26 +260,31 @@ class SearchFragment : Fragment() {
                 }
                 launch {
                     viewModel.isFiltersExpanded.collectLatest { isExpanded ->
-                        binding.filterPanel.isVisible = isExpanded
+                        headerAdapter.setFilterVisible(isExpanded)
+                    }
+                }
+                launch {
+                    viewModel.isSortExpanded.collectLatest { isExpanded ->
+                        headerAdapter.setSortVisible(isExpanded)
                     }
                 }
                 launch {
                     viewModel.filters.collectLatest { filters ->
-                        updateFilterChips(filters)
+                        headerAdapter.renderFilters(filters)
                     }
                 }
                 launch {
                     viewModel.availableGenres.collectLatest { genres ->
-                        // Update UI when genres are loaded
-                        Timber.d("Genres loaded: ${genres.size} genres")
-                        updateAddButtonVisibility(viewModel.filters.value)
+                        headerAdapter.updateAvailableGenres(genres)
                     }
                 }
                 launch {
                     viewModel.availableStreamingProviders.collectLatest { providers ->
-                        // Update UI when streaming providers are loaded
-                        Timber.d("Streaming providers loaded: ${providers.size} providers")
-                        updateAddButtonVisibility(viewModel.filters.value)
+                        headerAdapter.updateAvailableCounts(
+                            providersCount = providers.size,
+                            statusesCount = viewModel.getAvailableMovieStatusesCount(),
+                            countriesCount = viewModel.getAvailableCountriesCount()
+                        )
                     }
                 }
                 launch {
@@ -331,133 +328,13 @@ class SearchFragment : Fragment() {
     }
 
     private fun updateSortButton(@Suppress("UNUSED_PARAMETER") sorting: SearchSorting) { /* no-op */ }
-
-    private fun showSortDialog() {
-        val dialogBinding = DialogSortBinding.inflate(layoutInflater)
-        val currentSorting = viewModel.sorting.value
-        
-        // Access buttons through binding
-        val descendingButton = dialogBinding.descendingButton
-        val ascendingButton = dialogBinding.ascendingButton
-        val releaseDateButton = dialogBinding.releaseDateButton
-        val lengthButton = dialogBinding.lengthButton
-        val popularityButton = dialogBinding.popularityButton
-        val revenueButton = dialogBinding.revenueButton
-        
-        // Set initial states based on current sorting
-        descendingButton.isChecked = currentSorting.order == SortOrder.DESCENDING
-        ascendingButton.isChecked = currentSorting.order == SortOrder.ASCENDING
-        
-        when (currentSorting.criteria) {
-            SortCriteria.RELEASE_DATE -> releaseDateButton.isChecked = true
-            SortCriteria.LENGTH -> lengthButton.isChecked = true
-            SortCriteria.POPULARITY -> popularityButton.isChecked = true
-            SortCriteria.REVENUE -> revenueButton.isChecked = true
-            SortCriteria.VOTE_AVERAGE -> {
-                // Handle the missing case - we don't have a button for this
-                popularityButton.isChecked = true // Default to popularity
-            }
-        }
-        
-        // Group buttons for easier management
-        val orderButtons = listOf(descendingButton, ascendingButton)
-        val criteriaButtons = listOf(releaseDateButton, lengthButton, popularityButton, revenueButton)
-        
-        // Set up click listeners for order
-        descendingButton.setOnClickListener {
-            updateOrderSelection(orderButtons, descendingButton)
-        }
-        
-        ascendingButton.setOnClickListener {
-            updateOrderSelection(orderButtons, ascendingButton)
-        }
-        
-        // Set up click listeners for criteria
-        releaseDateButton.setOnClickListener {
-            updateCriteriaSelection(criteriaButtons, releaseDateButton)
-        }
-        
-        lengthButton.setOnClickListener {
-            updateCriteriaSelection(criteriaButtons, lengthButton)
-        }
-        
-        popularityButton.setOnClickListener {
-            updateCriteriaSelection(criteriaButtons, popularityButton)
-        }
-        
-        revenueButton.setOnClickListener {
-            updateCriteriaSelection(criteriaButtons, revenueButton)
-        }
-        
-        // Create and show dialog
-        AlertDialog.Builder(requireContext())
-            .setView(dialogBinding.root)
-            .setPositiveButton("Apply") { _, _ ->
-                // Determine selected order
-                val selectedOrder = if (descendingButton.isChecked) SortOrder.DESCENDING else SortOrder.ASCENDING
-                
-                // Determine selected criteria
-                val selectedCriteria = when {
-                    releaseDateButton.isChecked -> SortCriteria.RELEASE_DATE
-                    lengthButton.isChecked -> SortCriteria.LENGTH
-                    popularityButton.isChecked -> SortCriteria.POPULARITY
-                    revenueButton.isChecked -> SortCriteria.REVENUE
-                    else -> SortCriteria.POPULARITY // Default fallback
-                }
-                
-                // Update the sorting
-                viewModel.updateSorting(SearchSorting(selectedCriteria, selectedOrder))
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-    
-    private fun updateOrderSelection(buttons: List<MaterialButton>, selectedButton: MaterialButton) {
-        buttons.forEach { button ->
-            button.isChecked = button == selectedButton
-        }
-    }
-    
-    private fun updateCriteriaSelection(buttons: List<MaterialButton>, selectedButton: MaterialButton) {
-        buttons.forEach { button ->
-            button.isChecked = button == selectedButton
-        }
-    }
     
     private fun resetAllFilters() {
-        // Clear input fields
-        filterBinding.minYearInput.setText("")
-        filterBinding.maxYearInput.setText("")
-        filterBinding.minLengthInput.setText("")
-        filterBinding.maxLengthInput.setText("")
-        
-        // Clear chip groups
-        filterBinding.genresChipGroup.removeAllViews()
-        filterBinding.streamingProvidersChipGroup.removeAllViews()
-        filterBinding.countriesChipGroup.removeAllViews()
-        filterBinding.movieStatusChipGroup.removeAllViews() // Added this line
-        
-        // Clear the view model filters
+        // Clear the view model filters; header will re-render accordingly
         viewModel.clearFilters()
     }
     
-    private fun setupAddButtons() {
-        filterBinding.addGenreButton.setOnClickListener {
-            showGenreSelectionDialog()
-        }
-        
-        filterBinding.addStreamingProviderButton.setOnClickListener {
-            showStreamingProviderSelectionDialog()
-        }
-        
-        filterBinding.addCountryButton.setOnClickListener {
-            showCountrySelectionDialog()
-        }
-
-        filterBinding.addMovieStatusButton.setOnClickListener { // Added this block
-            showMovieStatusSelectionDialog()
-        }
-    }
+    private fun setupAddButtons() { /* handled by header adapter */ }
     
     private fun showGenreSelectionDialog() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -566,144 +443,5 @@ class SearchFragment : Fragment() {
         }
     }
     
-    private fun updateGenreChips(genres: List<Genre>) {
-        filterBinding.genresChipGroup.removeAllViews()
-        genres.forEach { genre ->
-            val chip = createRemovableChip(genre.name) {
-                viewModel.removeGenreFilter(genre.id)
-                // updateGenreChips(genres.filter { it.id != genre.id }) // Chip update is handled by observer
-            }
-            filterBinding.genresChipGroup.addView(chip)
-        }
-        
-        // Update add button visibility after chip changes
-        val allGenresSelected = genres.size >= viewModel.getAvailableGenresCount()
-        filterBinding.genreAddContainer.isVisible = !allGenresSelected
-    }
-    
-    private fun updateStreamingProviderChips(providers: List<StreamingProvider>) {
-        filterBinding.streamingProvidersChipGroup.removeAllViews()
-        providers.forEach { provider ->
-            val chip = createRemovableChip(provider.name) {
-                viewModel.removeStreamingProviderFilter(provider.id)
-                // updateStreamingProviderChips(providers.filter { it.id != provider.id }) // Chip update is handled by observer
-            }
-            filterBinding.streamingProvidersChipGroup.addView(chip)
-        }
-        
-        // Update add button visibility after chip changes
-        val allProvidersSelected = providers.size >= viewModel.getAvailableStreamingProvidersCount()
-        filterBinding.streamingProviderAddContainer.isVisible = !allProvidersSelected
-    }
-    
-    private fun updateCountryChips(countries: List<Country>) {
-        filterBinding.countriesChipGroup.removeAllViews()
-        countries.forEach { country ->
-            val chip = createRemovableChip("${country.name} (${country.code})") {
-                viewModel.removeCountryFilter(country.code)
-                // updateCountryChips(countries.filter { it.code != country.code }) // Chip update is handled by observer
-            }
-            filterBinding.countriesChipGroup.addView(chip)
-        }
-        
-        // Update add button visibility after chip changes
-        val allCountriesSelected = countries.size >= Country.getPopularCountries().size
-        filterBinding.countryAddContainer.isVisible = !allCountriesSelected
-    }
 
-    private fun updateMovieStatusChips(statuses: Set<MovieStatus>) { // Added this method
-        filterBinding.movieStatusChipGroup.removeAllViews()
-        statuses.forEach { status ->
-            val chip = createRemovableChip(status.displayName) {
-                viewModel.removeMovieStatusFilter(status)
-            }
-            filterBinding.movieStatusChipGroup.addView(chip)
-        }
-        
-        // Update add button visibility after chip changes
-        val allStatusesSelected = statuses.size >= viewModel.getAvailableMovieStatusesCount()
-        filterBinding.movieStatusAddContainer.isVisible = !allStatusesSelected
-    }
-    
-    private fun createRemovableChip(text: String, onRemove: () -> Unit): Chip {
-        val chip = Chip(requireContext())
-        chip.text = text
-        chip.isCloseIconVisible = true
-        chip.setOnCloseIconClickListener { onRemove() }
-        return chip
-    }
-    
-    private fun updateFilterChips(filters: SearchFilters) {
-        // Update genre chips
-        viewLifecycleOwner.lifecycleScope.launch {
-            val availableGenres = viewModel.getAvailableGenres() // Consider moving this to ViewModel init if static
-            val selectedGenres = availableGenres.filter { filters.genres.contains(it.id) }
-            updateGenreChips(selectedGenres)
-        }
-        
-        // Update streaming provider chips
-        updateStreamingProviderChips(filters.streamingProviders)
-        
-        // Update country chips
-        updateCountryChips(filters.countries)
-
-        // Update movie status chips // Added this block
-        updateMovieStatusChips(filters.selectedMovieStatuses)
-        
-        // Update movie status description
-        updateMovieStatusDescription(filters.selectedMovieStatuses)
-        
-        // Update add button visibility for all filter types
-        updateAddButtonVisibility(filters)
-    }
-    
-    private fun updateMovieStatusDescription(selectedStatuses: Set<MovieStatus>) {
-        val description = when {
-            selectedStatuses.isEmpty() -> "Showing all movies (no status filter)"
-            selectedStatuses.size == 1 -> "Showing only ${selectedStatuses.first().displayName} movies"
-            selectedStatuses.size == 2 -> "Showing ${selectedStatuses.first().displayName} and ${selectedStatuses.last().displayName} movies"
-            else -> "Showing ${selectedStatuses.size} specific movie statuses"
-        }
-        filterBinding.movieStatusDescription.text = description
-    }
-    
-    private fun updateAddButtonVisibility(filters: SearchFilters) {
-        Timber.d("Updating add button visibility for filters: $filters")
-        
-        // Check if all available options are selected for each filter type
-        
-        // Streaming Providers - show if data is loaded and not all selected
-        val availableProvidersCount = viewModel.getAvailableStreamingProvidersCount()
-        if (availableProvidersCount > 0) {
-            val allProvidersSelected = filters.streamingProviders.size >= availableProvidersCount
-            filterBinding.streamingProviderAddContainer.isVisible = !allProvidersSelected
-            Timber.d("Streaming providers: available=$availableProvidersCount, selected=${filters.streamingProviders.size}, allSelected=$allProvidersSelected, visible=${!allProvidersSelected}")
-        } else {
-            // Data not loaded yet, show the container
-            filterBinding.streamingProviderAddContainer.isVisible = true
-            Timber.d("Streaming providers: data not loaded yet, showing container")
-        }
-        
-        // Genres - show if data is loaded and not all selected
-        val availableGenresCount = viewModel.getAvailableGenresCount()
-        if (availableGenresCount > 0) {
-            val allGenresSelected = filters.genres.size >= availableGenresCount
-            filterBinding.genreAddContainer.isVisible = !allGenresSelected
-            Timber.d("Genres: available=$availableGenresCount, selected=${filters.genres.size}, allSelected=$allGenresSelected, visible=${!allGenresSelected}")
-        } else {
-            // Data not loaded yet, show the container
-            filterBinding.genreAddContainer.isVisible = true
-            Timber.d("Genres: data not loaded yet, showing container")
-        }
-        
-        // Countries - always show since this is static data
-        val allCountriesSelected = filters.countries.size >= viewModel.getAvailableCountriesCount()
-        filterBinding.countryAddContainer.isVisible = !allCountriesSelected
-        Timber.d("Countries: available=${viewModel.getAvailableCountriesCount()}, selected=${filters.countries.size}, allSelected=$allCountriesSelected, visible=${!allCountriesSelected}")
-        
-        // Movie Statuses - always show since this is static data
-        val allStatusesSelected = filters.selectedMovieStatuses.size >= viewModel.getAvailableMovieStatusesCount()
-        filterBinding.movieStatusAddContainer.isVisible = !allStatusesSelected
-        Timber.d("Movie Statuses: available=${viewModel.getAvailableMovieStatusesCount()}, selected=${filters.selectedMovieStatuses.size}, allSelected=$allStatusesSelected, visible=${!allStatusesSelected}")
-    }
 }

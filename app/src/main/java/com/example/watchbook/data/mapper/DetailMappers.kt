@@ -23,7 +23,7 @@ import com.example.watchbook.domain.model.MovieImages
 import com.example.watchbook.domain.model.ProductionCompany
 import com.example.watchbook.domain.model.Review
 import com.example.watchbook.domain.model.Video
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.data.remote.dto.CrewDto
 
 // MovieDetails Mapping

@@ -6,7 +6,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.example.watchbook.data.local.dao.MovieStatusDao
 import com.example.watchbook.data.local.entity.MovieStatusEntity
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.HomeMoviesPagingSource
 import com.example.watchbook.data.remote.api.TmdbApiService

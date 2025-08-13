@@ -9,7 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.databinding.ItemMovieUnifiedBinding
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.ui.components.FullScreenMovieCardManager
@@ -29,7 +29,7 @@ class MovieListAdapter(
     
     private var recyclerView: RecyclerView? = null
     // Optimistic overrides for immediate badge update after swipe
-    private val pendingWatchStates: MutableMap<Int, WatchState> = mutableMapOf()
+    private val pendingWatchStates: MutableMap<Int, com.example.watchbook.domain.model.WatchState> = mutableMapOf()
     
     init {
         timber.log.Timber.d("MovieListAdapter created")
@@ -65,7 +65,7 @@ class MovieListAdapter(
         val hasWatchStatePayload = payloads.contains(com.example.watchbook.utils.MovieDiffUtil.PAYLOAD_WATCH_STATE)
         if (hasWatchedPayload || hasWatchStatePayload) {
             val movie = getItem(position) ?: return
-            holder.bindWatchStateOnly(movie.watchState)
+            holder.bindWatchStateOnlyDomain(movie.watchState)
         } else {
             super.onBindViewHolder(holder, position, payloads)
         }
@@ -128,7 +128,7 @@ class MovieListAdapter(
                                 initialTouchX = initialTouchX,
                                 initialTouchY = initialTouchY,
                                 sourceView = itemView,
-                                onWatchStateChanged = { clickedMovie, watchState ->
+                                onWatchStateChanged = { clickedMovie: Movie, watchState: com.example.watchbook.domain.model.WatchState ->
                                     onWatchStateChanged?.invoke(clickedMovie, watchState)
                                     // Optimistically update UI
                                     pendingWatchStates[clickedMovie.id] = watchState
@@ -187,25 +187,25 @@ class MovieListAdapter(
             }
         }
         
-        fun bindWatchStateOnly(watchState: com.example.watchbook.data.local.entity.WatchState) {
+        fun bindWatchStateOnlyDomain(watchState: com.example.watchbook.domain.model.WatchState) {
             updateWatchedBadge(watchState)
         }
 
-        private fun updateWatchedBadge(watchState: com.example.watchbook.data.local.entity.WatchState) {
+        private fun updateWatchedBadge(watchState: com.example.watchbook.domain.model.WatchState) {
             when (watchState) {
-                com.example.watchbook.data.local.entity.WatchState.WATCHED -> {
+                com.example.watchbook.domain.model.WatchState.WATCHED -> {
                     watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
                     watchedBadge.visibility = View.VISIBLE
                 }
-                com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> {
+                com.example.watchbook.domain.model.WatchState.WILL_WATCH -> {
                     watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_willwatch)
                     watchedBadge.visibility = View.VISIBLE
                 }
-                com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> {
+                com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> {
                     watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
                     watchedBadge.visibility = View.VISIBLE
                 }
-                com.example.watchbook.data.local.entity.WatchState.NONE -> {
+                com.example.watchbook.domain.model.WatchState.NONE -> {
                     watchedBadge.visibility = View.GONE
                 }
             }

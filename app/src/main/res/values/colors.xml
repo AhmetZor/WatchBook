@@ -2,4 +2,50 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Watch state key colors (preserved) -->
+    <color name="watch_state_will_watch">#FBDB2E</color>
+    <color name="watch_state_watched">#0C9F64</color>
+    <color name="watch_state_not_interested">#F72123</color>
+
+    <!-- App accent (non-state) -->
+    <color name="color_accent_yellow">#FFFF00</color>
+
+    <!-- Overlay dims -->
+    <color name="overlay_dim_40">#66000000</color>
+    <color name="overlay_dim_50">#80000000</color>
+    <color name="overlay_dim_80">#CC000000</color>
+    <color name="overlay_dim_88">#E0000000</color>
+
+    <!-- Gradient components for state fades -->
+    <color name="will_watch_80">#80FBDB2E</color>
+    <color name="will_watch_33">#33FBDB2E</color>
+    <color name="will_watch_00">#00FBDB2E</color>
+
+    <color name="watched_80">#800C9F64</color>
+    <color name="watched_33">#330C9F64</color>
+    <color name="watched_00">#000C9F64</color>
+
+    <color name="not_interested_80">#80F72123</color>
+    <color name="not_interested_33">#33F72123</color>
+    <color name="not_interested_00">#00F72123</color>
+
+    <!-- Placeholders -->
+    <color name="color_poster_placeholder">#F0F0F0</color>
+
+    <!-- Chips over images -->
+    <color name="chip_on_image_bg">#E6FFFFFF</color>
+    <color name="chip_on_image_text">#000000</color>
+
+    <!-- Chips on regular surfaces (light theme) -->
+    <color name="chip_surface_bg">#EDEDED</color>
+    <color name="chip_surface_text">#222222</color>
+
+    <!-- Reverse colors for overlay contexts (light: black, dark: white in values-night) -->
+    <color name="inverse_on_surface">#000000</color>
+    <!-- Featured overlay tint (light white, dark black) declared in themes -->
+    <color name="featured_overlay_light">#33FFFFFF</color>
+
+    <!-- Tab text (unselected) per theme -->
+    <color name="tab_text_unselected">#99000000</color>
 </resources>

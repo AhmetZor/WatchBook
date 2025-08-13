@@ -8,7 +8,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.databinding.ItemMovieStampGridBinding
 import com.example.watchbook.domain.model.Movie
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.utils.ImageLoader
 import timber.log.Timber
 
@@ -101,9 +101,11 @@ class StampGridAdapter(
             // Show appropriate stamp based on watch state
             updateStampVisibility(movie.watchState)
             
-            // Selection indicator via alpha
+            // Selection indicator: alpha + corner checkmark
             val isSelected = isItemSelected?.invoke(movie.id) == true
             binding.root.alpha = if (isSelected) 0.7f else 1.0f
+            val checkView = binding.root.findViewById<View>(com.example.watchbook.R.id.selectionCheck)
+            checkView?.visibility = if (isSelected) View.VISIBLE else View.GONE
 
             // Set click listeners
             binding.root.setOnClickListener {

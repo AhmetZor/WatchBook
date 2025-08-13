@@ -3,7 +3,7 @@ package com.example.watchbook.data.remote
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.example.watchbook.data.local.dao.MovieStatusDao
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.data.mapper.toDomain
 import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.api.TmdbApiService
@@ -213,10 +213,10 @@ class SearchMoviesPagingSource(
         val filteredMovies = movies.filter { movie ->
             // Map WatchState to MovieStatus for filtering
             val movieStatus = when (movie.watchState) {
-                com.example.watchbook.data.local.entity.WatchState.WATCHED -> com.example.watchbook.domain.model.MovieStatus.WATCHED
-                com.example.watchbook.data.local.entity.WatchState.WILL_WATCH -> com.example.watchbook.domain.model.MovieStatus.WILL_WATCH
-                com.example.watchbook.data.local.entity.WatchState.NOT_INTERESTED -> com.example.watchbook.domain.model.MovieStatus.NOT_INTERESTED
-                com.example.watchbook.data.local.entity.WatchState.NONE -> com.example.watchbook.domain.model.MovieStatus.NOT_MARKED
+                WatchState.WATCHED -> com.example.watchbook.domain.model.MovieStatus.WATCHED
+                WatchState.WILL_WATCH -> com.example.watchbook.domain.model.MovieStatus.WILL_WATCH
+                WatchState.NOT_INTERESTED -> com.example.watchbook.domain.model.MovieStatus.NOT_INTERESTED
+                WatchState.NONE -> com.example.watchbook.domain.model.MovieStatus.NOT_MARKED
             }
             
             // Keep the movie if its status matches any of the selected statuses

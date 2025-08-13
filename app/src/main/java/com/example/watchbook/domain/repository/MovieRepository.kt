@@ -2,7 +2,7 @@
 package com.example.watchbook.domain.repository
 
 import androidx.paging.PagingData
-import com.example.watchbook.data.local.entity.WatchState
+import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.domain.model.*
 import kotlinx.coroutines.flow.Flow
 
