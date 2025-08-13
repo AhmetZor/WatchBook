@@ -5,6 +5,7 @@ package com.example.watchbook.domain.model
  */
 
 enum class MovieStatus(val displayName: String, val dbKey: String) { // Added dbKey for mapping
+    FAVOURITE("Favourite", "favourite"),
     WATCHED("Watched", "watched"),
     WILL_WATCH("Will Watch", "will_watch"), // Or "want_to_watch" - match your DB
     NOT_INTERESTED("Not Interested", "not_interested"),

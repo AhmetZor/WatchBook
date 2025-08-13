@@ -103,8 +103,10 @@ class WatchStateCollectionFragment : Fragment() {
                 val hasSelection = selectedIds.isNotEmpty()
                 val deleteItem = menu.findItem(com.example.watchbook.R.id.action_delete_selected)
                 val watchedItem = menu.findItem(com.example.watchbook.R.id.action_mark_watched)
+                val favouriteItem = menu.findItem(com.example.watchbook.R.id.action_mark_favourite)
                 deleteItem?.isVisible = hasSelection
                 watchedItem?.isVisible = hasSelection && (watchState == WatchState.WILL_WATCH)
+                favouriteItem?.isVisible = hasSelection && (watchState == WatchState.WATCHED)
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
@@ -116,6 +118,12 @@ class WatchStateCollectionFragment : Fragment() {
                     com.example.watchbook.R.id.action_mark_watched -> {
                         if (watchState == WatchState.WILL_WATCH) {
                             bulkMoveSelectedToWatched()
+                        }
+                        true
+                    }
+                    com.example.watchbook.R.id.action_mark_favourite -> {
+                        if (watchState == WatchState.WATCHED) {
+                            bulkMoveSelectedToFavourite()
                         }
                         true
                     }
@@ -277,6 +285,20 @@ class WatchStateCollectionFragment : Fragment() {
             ids.forEach { id ->
                 try {
                     homeViewModel.setMovieWatchState(com.example.watchbook.domain.model.Movie(id, "", null, null, null, null), WatchState.WATCHED)
+                } catch (_: Exception) {}
+            }
+            clearSelection()
+        }
+    }
+
+    private fun bulkMoveSelectedToFavourite() {
+        if (selectedIds.isEmpty()) return
+        val ids = selectedIds.toList()
+        if (watchState != WatchState.WATCHED) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            ids.forEach { id ->
+                try {
+                    homeViewModel.setMovieWatchState(com.example.watchbook.domain.model.Movie(id, "", null, null, null, null), WatchState.FAVOURITE)
                 } catch (_: Exception) {}
             }
             clearSelection()

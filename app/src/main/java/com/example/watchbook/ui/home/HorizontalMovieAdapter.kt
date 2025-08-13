@@ -127,7 +127,8 @@ class HorizontalMovieAdapter(
                                             WatchState.WATCHED -> { Timber.d("Movie ${clickedMovie.title} marked as Watched") }
                                             WatchState.WILL_WATCH -> { Timber.d("Movie ${clickedMovie.title} marked as Will Watch") }
                                             WatchState.NOT_INTERESTED -> { Timber.d("Movie ${clickedMovie.title} marked as Not Interested") }
-                                            WatchState.NONE -> {}
+                                            WatchState.FAVOURITE -> { Timber.d("Movie ${clickedMovie.title} marked as Favourite") }
+                                            WatchState.NONE -> { /* no-op */ }
                                         }
                                     },
                                     onCardClicked = { clickedMovie ->
@@ -211,6 +212,11 @@ class HorizontalMovieAdapter(
                 WatchState.NOT_INTERESTED -> {
                     Timber.d("HorizontalMovieAdapter: Setting NOT_INTERESTED stamp")
                     stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                    stampOverlay.visibility = View.VISIBLE
+                }
+                WatchState.FAVOURITE -> {
+                    Timber.d("HorizontalMovieAdapter: Setting FAVOURITE stamp")
+                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_favourite)
                     stampOverlay.visibility = View.VISIBLE
                 }
                 WatchState.NONE -> {

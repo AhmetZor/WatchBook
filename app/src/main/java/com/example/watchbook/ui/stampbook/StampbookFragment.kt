@@ -65,9 +65,10 @@ class StampbookFragment : Fragment() {
     private fun setupTabLayout() {
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (position) {
-                0 -> "Watched"
-                1 -> "Will Watch"
-                2 -> "Not Interested"
+                0 -> "Favourite"
+                1 -> "Watched"
+                2 -> "Will Watch"
+                3 -> "Not Interested"
                 else -> "Unknown"
             }
         }.attach()
@@ -95,13 +96,14 @@ class StampbookFragment : Fragment() {
     }
     
     inner class StampbookPagerAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount(): Int = 3
+        override fun getItemCount(): Int = 4
         
         override fun createFragment(position: Int): Fragment {
             return when (position) {
-                0 -> WatchStateCollectionFragment.newInstance(WatchState.WATCHED)
-                1 -> WatchStateCollectionFragment.newInstance(WatchState.WILL_WATCH)
-                2 -> WatchStateCollectionFragment.newInstance(WatchState.NOT_INTERESTED)
+                0 -> WatchStateCollectionFragment.newInstance(WatchState.FAVOURITE)
+                1 -> WatchStateCollectionFragment.newInstance(WatchState.WATCHED)
+                2 -> WatchStateCollectionFragment.newInstance(WatchState.WILL_WATCH)
+                3 -> WatchStateCollectionFragment.newInstance(WatchState.NOT_INTERESTED)
                 else -> throw IllegalArgumentException("Invalid position: $position")
             }
         }

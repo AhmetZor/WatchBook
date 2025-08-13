@@ -30,13 +30,14 @@ class SearchMoviesPagingSource(
             val watchedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.WATCHED).first().toSet()
             val willWatchIds = movieStatusDao.getMovieIdsByWatchState(WatchState.WILL_WATCH).first().toSet()
             val notInterestedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.NOT_INTERESTED).first().toSet()
+            val favouriteIds = movieStatusDao.getMovieIdsByWatchState(WatchState.FAVOURITE).first().toSet()
             
             val result = if (query.isTextSearch()) {
                 // Text search: Always use discover with proper sorting
-                performTextBasedDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds)
+                performTextBasedDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds, favouriteIds)
             } else {
                 // No text: Pure discovery search with full sorting support  
-                performDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds)
+                performDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds, favouriteIds)
             }
             
             // Apply client-side filtering
@@ -74,15 +75,16 @@ class SearchMoviesPagingSource(
         page: Int,
         watchedIds: Set<Int>,
         willWatchIds: Set<Int>,
-        notInterestedIds: Set<Int>
+        notInterestedIds: Set<Int>,
+        favouriteIds: Set<Int>
     ): List<Movie> {
         return try {
             // First, try the experimental with_text_query parameter on discover
-            performDiscoverySearchWithText(page, watchedIds, willWatchIds, notInterestedIds)
+            performDiscoverySearchWithText(page, watchedIds, willWatchIds, notInterestedIds, favouriteIds)
         } catch (e: Exception) {
             Timber.w(e, "with_text_query failed, falling back to search+discover intersection method")
             // Fallback: Get text relevance from search, then apply discover sorting/filtering
-            performSearchDiscoverIntersection(page, watchedIds, willWatchIds, notInterestedIds)
+            performSearchDiscoverIntersection(page, watchedIds, willWatchIds, notInterestedIds, favouriteIds)
         }
     }
     
@@ -90,7 +92,8 @@ class SearchMoviesPagingSource(
         page: Int,
         watchedIds: Set<Int>,
         willWatchIds: Set<Int>,
-        notInterestedIds: Set<Int>
+        notInterestedIds: Set<Int>,
+        favouriteIds: Set<Int>
     ): List<Movie> {
         val filters = query.filters
         val response = api.discoverMovies(
@@ -114,6 +117,7 @@ class SearchMoviesPagingSource(
                 in watchedIds -> WatchState.WATCHED
                 in willWatchIds -> WatchState.WILL_WATCH
                 in notInterestedIds -> WatchState.NOT_INTERESTED
+                in favouriteIds -> WatchState.FAVOURITE
                 else -> WatchState.NONE
             }
             dto.toDomain(isWatched = (watchState == WatchState.WATCHED)).copy(watchState = watchState)
@@ -124,7 +128,8 @@ class SearchMoviesPagingSource(
         page: Int,
         watchedIds: Set<Int>,
         willWatchIds: Set<Int>,
-        notInterestedIds: Set<Int>
+        notInterestedIds: Set<Int>,
+        favouriteIds: Set<Int>
     ): List<Movie> {
         // Get relevant movie IDs from text search
         val relevantMovieIds = mutableSetOf<Int>()
@@ -148,7 +153,7 @@ class SearchMoviesPagingSource(
         }
         
         // Get discover results with proper sorting and filtering
-        val discoverResults = performDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds)
+        val discoverResults = performDiscoverySearch(page, watchedIds, willWatchIds, notInterestedIds, favouriteIds)
         
         // Filter to only include movies that appeared in search results
         return discoverResults.filter { movie ->
@@ -160,7 +165,8 @@ class SearchMoviesPagingSource(
         page: Int, 
         watchedIds: Set<Int>,
         willWatchIds: Set<Int>,
-        notInterestedIds: Set<Int>
+        notInterestedIds: Set<Int>,
+        favouriteIds: Set<Int>
     ): List<Movie> {
         val filters = query.filters
         val sorting = query.sorting // Always respect user's sorting choice
@@ -185,6 +191,7 @@ class SearchMoviesPagingSource(
                 in watchedIds -> WatchState.WATCHED
                 in willWatchIds -> WatchState.WILL_WATCH
                 in notInterestedIds -> WatchState.NOT_INTERESTED
+                in favouriteIds -> WatchState.FAVOURITE
                 else -> WatchState.NONE
             }
             dto.toDomain(isWatched = (watchState == WatchState.WATCHED)).copy(watchState = watchState)
@@ -210,12 +217,13 @@ class SearchMoviesPagingSource(
         
         // Use the watch states that were already fetched and applied to the movies
         // No need to make additional database calls since we already have the watch states
-        val filteredMovies = movies.filter { movie ->
+            val filteredMovies = movies.filter { movie ->
             // Map WatchState to MovieStatus for filtering
             val movieStatus = when (movie.watchState) {
                 WatchState.WATCHED -> com.example.watchbook.domain.model.MovieStatus.WATCHED
                 WatchState.WILL_WATCH -> com.example.watchbook.domain.model.MovieStatus.WILL_WATCH
                 WatchState.NOT_INTERESTED -> com.example.watchbook.domain.model.MovieStatus.NOT_INTERESTED
+                    WatchState.FAVOURITE -> com.example.watchbook.domain.model.MovieStatus.FAVOURITE
                 WatchState.NONE -> com.example.watchbook.domain.model.MovieStatus.NOT_MARKED
             }
             

@@ -219,6 +219,7 @@ class SearchRepositoryImpl @Inject constructor(
                 com.example.watchbook.domain.model.WatchState.WATCHED -> MovieStatus.WATCHED
                 com.example.watchbook.domain.model.WatchState.WILL_WATCH -> MovieStatus.WILL_WATCH
                 com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> MovieStatus.NOT_INTERESTED
+                com.example.watchbook.domain.model.WatchState.FAVOURITE -> MovieStatus.FAVOURITE
                 com.example.watchbook.domain.model.WatchState.NONE -> MovieStatus.NOT_MARKED
             }
             

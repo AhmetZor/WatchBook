@@ -187,6 +187,7 @@ class HomeFragment : Fragment() {
                     vm.watchedMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.WATCHED
                     vm.willWatchMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.WILL_WATCH
                     vm.notInterestedMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.NOT_INTERESTED
+                    vm.favouriteMovieIds.value.contains(id) -> com.example.watchbook.domain.model.WatchState.FAVOURITE
                     else -> com.example.watchbook.domain.model.WatchState.NONE
                 }
             }
@@ -352,6 +353,14 @@ class HomeFragment : Fragment() {
                 launch {
                     vm.notInterestedMovieIds.collectLatest { ids ->
                         Timber.d("NotInterested movie IDs updated: ${ids.size} movies")
+                        if (vm.isGridView.value) {
+                            sectionsAdapter.refreshAllHorizontalAdapters()
+                        }
+                    }
+                }
+                launch {
+                    vm.favouriteMovieIds.collectLatest { ids ->
+                        Timber.d("Favourite movie IDs updated: ${ids.size} movies")
                         if (vm.isGridView.value) {
                             sectionsAdapter.refreshAllHorizontalAdapters()
                         }

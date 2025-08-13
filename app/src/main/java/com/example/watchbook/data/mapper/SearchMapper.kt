@@ -25,6 +25,7 @@ fun SearchMovieDto.toDomain(isWatched: Boolean = false): Movie {
         overview = overview,
         releaseDate = releaseDate,
         genreIds = genreIds ?: emptyList(),
+        voteAverage = voteAverage,
         isWatched = isWatched
     )
 }
@@ -38,6 +39,7 @@ fun DiscoverMovieDto.toDomain(isWatched: Boolean = false): Movie {
         overview = overview,
         releaseDate = releaseDate,
         genreIds = genreIds ?: emptyList(),
+        voteAverage = voteAverage,
         isWatched = isWatched
     )
 }

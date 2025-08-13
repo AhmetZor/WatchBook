@@ -98,8 +98,8 @@ class StampGridAdapter(
             // Load movie poster
             ImageLoader.loadMoviePoster(binding.poster, movie.posterPath)
             
-            // Show appropriate stamp based on watch state
-            updateStampVisibility(movie.watchState)
+            // Hide stamp overlay in Watchbook (redundant here)
+            binding.stampOverlay.visibility = View.GONE
             
             // Selection indicator: alpha + corner checkmark
             val isSelected = isItemSelected?.invoke(movie.id) == true
@@ -109,8 +109,14 @@ class StampGridAdapter(
 
             // Set click listeners
             binding.root.setOnClickListener {
-                if (isItemSelected != null && onItemToggleSelection != null && onItemLongPress != null) {
-                    // If selection mode may be active, toggle selection via callback
+                val selectionActive = try {
+                    val fn = isItemSelected
+                    if (fn != null) {
+                        currentList.any { item -> fn.invoke(item.id) }
+                    } else false
+                } catch (_: Exception) { false }
+
+                if (selectionActive && onItemToggleSelection != null) {
                     onItemToggleSelection.invoke(movie)
                 } else {
                     onMovieClick(movie)
@@ -125,34 +131,10 @@ class StampGridAdapter(
             Timber.d("StampGridAdapter: Finished binding ${movie.title}, stamp visibility: ${binding.stampOverlay.visibility}, watch state: ${movie.watchState}")
         }
         
-        private fun updateStampVisibility(watchState: WatchState) {
-            val stampOverlay = binding.stampOverlay
-            
-            Timber.d("StampGridAdapter: Updating stamp visibility for watch state: $watchState")
-            
-            when (watchState) {
-                WatchState.WATCHED -> {
-                    Timber.d("StampGridAdapter: Setting WATCHED stamp")
-                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_watched)
-                    stampOverlay.visibility = View.VISIBLE
-                }
-                WatchState.WILL_WATCH -> {
-                    Timber.d("StampGridAdapter: Setting WILL_WATCH stamp")
-                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_willwatch)
-                    stampOverlay.visibility = View.VISIBLE
-                }
-                WatchState.NOT_INTERESTED -> {
-                    Timber.d("StampGridAdapter: Setting NOT_INTERESTED stamp")
-                    stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
-                    stampOverlay.visibility = View.VISIBLE
-                }
-                WatchState.NONE -> {
-                    Timber.d("StampGridAdapter: Setting NONE stamp (hiding)")
-                    stampOverlay.visibility = View.GONE
-                }
-            }
-            
-            Timber.d("StampGridAdapter: Stamp overlay visibility set to: ${stampOverlay.visibility}, watch state: $watchState")
+        private fun updateStampVisibility(@Suppress("UNUSED_PARAMETER") watchState: WatchState) {
+            // Always hide stamp overlay in Watchbook grid
+            binding.stampOverlay.visibility = View.GONE
+            Timber.d("StampGridAdapter: Stamp overlay hidden in Watchbook")
         }
     }
 

@@ -32,6 +32,7 @@ class HomeMoviesPagingSource(
             val watchedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.WATCHED).first().toSet()
             val willWatchIds = movieStatusDao.getMovieIdsByWatchState(WatchState.WILL_WATCH).first().toSet()
             val notInterestedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.NOT_INTERESTED).first().toSet()
+            val favouriteIds = movieStatusDao.getMovieIdsByWatchState(WatchState.FAVOURITE).first().toSet()
             
             Timber.d("Loading home page: $page for category: ${category.displayName} with PagingSource ID: $uniqueId")
             
@@ -48,6 +49,7 @@ class HomeMoviesPagingSource(
                     in watchedIds -> WatchState.WATCHED
                     in willWatchIds -> WatchState.WILL_WATCH
                     in notInterestedIds -> WatchState.NOT_INTERESTED
+                    in favouriteIds -> WatchState.FAVOURITE
                     else -> WatchState.NONE
                 }
                 movie.copy(

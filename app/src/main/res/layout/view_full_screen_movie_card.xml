@@ -61,6 +61,13 @@
                 android:background="@drawable/edge_fade_bottom_notinterested"
                 android:alpha="0.0" />
 
+            <View
+                android:id="@+id/topEdgeOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/edge_fade_top_favourite"
+                android:alpha="0.0" />
+
             <!-- Poster info overlay (title, meta, genres) -->
             <LinearLayout
                 android:id="@+id/posterInfo"
@@ -187,6 +194,24 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Not Interested"
+                    android:textSize="16sp"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/topHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal|top"
+                android:layout_marginTop="96dp"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:alpha="0.0">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Favourite"
                     android:textSize="16sp"
                     android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />

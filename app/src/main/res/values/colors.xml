@@ -7,6 +7,7 @@
     <color name="watch_state_will_watch">#FBDB2E</color>
     <color name="watch_state_watched">#0C9F64</color>
     <color name="watch_state_not_interested">#F72123</color>
+    <color name="watch_state_favourite">#8D77FA</color>
 
     <!-- App accent (non-state) -->
     <color name="color_accent_yellow">#FFFF00</color>
@@ -29,6 +30,11 @@
     <color name="not_interested_80">#80F72123</color>
     <color name="not_interested_33">#33F72123</color>
     <color name="not_interested_00">#00F72123</color>
+
+    <!-- Favourite gradient components -->
+    <color name="favourite_80">#808D77FA</color>
+    <color name="favourite_33">#338D77FA</color>
+    <color name="favourite_00">#008D77FA</color>
 
     <!-- Placeholders -->
     <color name="color_poster_placeholder">#F0F0F0</color>

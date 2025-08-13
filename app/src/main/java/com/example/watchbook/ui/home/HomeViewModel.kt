@@ -56,14 +56,19 @@ class HomeViewModel @Inject constructor(
         repo.getMovieIdsByWatchState(WatchState.NOT_INTERESTED)
             .map { it.toSet() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val favouriteMovieIds: StateFlow<Set<Int>> =
+        repo.getMovieIdsByWatchState(WatchState.FAVOURITE)
+            .map { it.toSet() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     
     // Combined state for all marked movies
     val allMarkedMovieIds: StateFlow<Set<Int>> = combine(
         watchedMovieIds,
         willWatchMovieIds,
-        notInterestedMovieIds
-    ) { watched, willWatch, notInterested ->
-        watched + willWatch + notInterested
+        notInterestedMovieIds,
+        favouriteMovieIds
+    ) { watched, willWatch, notInterested, favourite ->
+        watched + willWatch + notInterested + favourite
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -132,13 +137,15 @@ class HomeViewModel @Inject constructor(
             watchedMovieIds,
             willWatchMovieIds,
             notInterestedMovieIds,
+            favouriteMovieIds,
             paged
-        ) { watched, willWatch, notInterested, paging ->
+        ) { watched, willWatch, notInterested, favourite, paging ->
             paging.map { movie ->
                 val state = when (movie.id) {
                     in watched -> WatchState.WATCHED
                     in willWatch -> WatchState.WILL_WATCH
                     in notInterested -> WatchState.NOT_INTERESTED
+                    in favourite -> WatchState.FAVOURITE
                     else -> WatchState.NONE
                 }
                 movie.copy(
@@ -196,6 +203,7 @@ class HomeViewModel @Inject constructor(
             watchedMovieIds.value.contains(movieId) -> WatchState.WATCHED
             willWatchMovieIds.value.contains(movieId) -> WatchState.WILL_WATCH
             notInterestedMovieIds.value.contains(movieId) -> WatchState.NOT_INTERESTED
+            favouriteMovieIds.value.contains(movieId) -> WatchState.FAVOURITE
             else -> WatchState.NONE
         }
     }
@@ -282,6 +290,7 @@ class HomeViewModel @Inject constructor(
                 val watchedIds = repo.getMovieIdsByWatchState(WatchState.WATCHED).first().toSet()
                 val willWatchIds = repo.getMovieIdsByWatchState(WatchState.WILL_WATCH).first().toSet()
                 val notInterestedIds = repo.getMovieIdsByWatchState(WatchState.NOT_INTERESTED).first().toSet()
+                val favouriteIds = repo.getMovieIdsByWatchState(WatchState.FAVOURITE).first().toSet()
                 
                 Timber.d("Current watch states - Watched: ${watchedIds.size}, Will Watch: ${willWatchIds.size}, Not Interested: ${notInterestedIds.size}")
                 
@@ -298,6 +307,7 @@ class HomeViewModel @Inject constructor(
                                     in watchedIds -> WatchState.WATCHED
                                     in willWatchIds -> WatchState.WILL_WATCH
                                     in notInterestedIds -> WatchState.NOT_INTERESTED
+                                    in favouriteIds -> WatchState.FAVOURITE
                                     else -> WatchState.NONE
                                 }
                                 movie.copy(
@@ -340,6 +350,7 @@ class HomeViewModel @Inject constructor(
                 val watchedCount = repo.getMoviesCountByWatchState(WatchState.WATCHED).first()
                 val willWatchCount = repo.getMoviesCountByWatchState(WatchState.WILL_WATCH).first()
                 val notInterestedCount = repo.getMoviesCountByWatchState(WatchState.NOT_INTERESTED).first()
+                val favouriteCount = repo.getMoviesCountByWatchState(WatchState.FAVOURITE).first()
                 
                 Timber.d("Loaded watch state counts - Watched: $watchedCount, Will Watch: $willWatchCount, Not Interested: $notInterestedCount")
             } catch (e: Exception) {

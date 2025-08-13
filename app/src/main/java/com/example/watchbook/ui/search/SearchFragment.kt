@@ -65,7 +65,7 @@ class SearchFragment : Fragment() {
         activityRoot.setTag(com.example.watchbook.R.id.tag_genre_resolver, { ids: List<Int> ->
             val all = viewModel.availableGenres.value
             val names = ids.mapNotNull { id -> all.firstOrNull { it.id == id }?.name }
-            if (names.isNotEmpty()) names.take(3).joinToString(", ") else ""
+            if (names.isNotEmpty()) names.take(3).joinToString(" • ") else ""
         })
 
         setupAdapter()

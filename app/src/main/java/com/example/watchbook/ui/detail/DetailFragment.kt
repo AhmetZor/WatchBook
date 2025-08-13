@@ -255,6 +255,10 @@ class DetailFragment : Fragment() {
             viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.NOT_INTERESTED)
             watchStateMenu.isVisible = false
         }
+        binding.root.findViewById<com.google.android.material.button.MaterialButton>(com.example.watchbook.R.id.menuFavouriteButton)?.setOnClickListener {
+            viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.FAVOURITE)
+            watchStateMenu.isVisible = false
+        }
 
         // Expand overview button
         expandOverviewButton.setOnClickListener {
@@ -456,6 +460,13 @@ class DetailFragment : Fragment() {
             }
             com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> {
                 actionStateButton.text = "Delete from Not Interested"
+                actionStateButton.icon = null
+                actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
+                actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
+                watchStateMenu.isVisible = false
+            }
+            com.example.watchbook.domain.model.WatchState.FAVOURITE -> {
+                actionStateButton.text = "Delete from Favourite"
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))

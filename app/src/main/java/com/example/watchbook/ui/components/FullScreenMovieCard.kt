@@ -43,6 +43,18 @@ class FullScreenMovieCard @JvmOverloads constructor(
         // No touch listener needed - touch events are handled by the manager
     }
     
+    // top hint and overlay are optional; resolve by name to avoid hard compile-time id dependency
+    private val topHintView: android.view.View?
+        get() = try {
+            val id = resources.getIdentifier("topHint", "id", context.packageName)
+            if (id != 0) findViewById(id) else null
+        } catch (_: Exception) { null }
+    private val topEdgeOverlayView: android.view.View?
+        get() = try {
+            val id = resources.getIdentifier("topEdgeOverlay", "id", context.packageName)
+            if (id != 0) findViewById(id) else null
+        } catch (_: Exception) { null }
+    
     fun setInitialTouch(startX: Float, startY: Float) {
         this.startRawX = startX
         this.startRawY = startY
@@ -58,43 +70,62 @@ class FullScreenMovieCard @JvmOverloads constructor(
         val normalizedDistance = min(distance / maxDragDistance, 1.0f)
         
         // Update hint visibility based on drag direction - increased trigger areas for left/right, harder for bottom
-        when {
-            abs(deltaX) > abs(deltaY) && deltaX < -80f -> { // require more horizontal intent for left
+            when {
+                abs(deltaX) > abs(deltaY) && deltaX < -80f -> { // require more horizontal intent for left
                 // Dragging left (Watched)
                 binding.leftHint?.alpha = normalizedDistance
                 binding.rightHint?.alpha = 0f
                 binding.bottomHint?.alpha = 0f
+                topHintView?.alpha = 0f
                 // Full-screen hue fade responsiveness (left)
                 binding.leftEdgeOverlay.alpha = normalizedDistance
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = 0f
+                topEdgeOverlayView?.alpha = 0f
             }
             abs(deltaX) > abs(deltaY) && deltaX > 80f -> { // require more horizontal intent for right
                 // Dragging right (Will Watch)
                 binding.leftHint?.alpha = 0f
                 binding.rightHint?.alpha = normalizedDistance
                 binding.bottomHint?.alpha = 0f
+                topHintView?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = normalizedDistance
                 binding.bottomEdgeOverlay.alpha = 0f
+                topEdgeOverlayView?.alpha = 0f
             }
             deltaY > 220f -> { // dramatically harder to trigger "Not Interested"
                 // Dragging down (Not Interested)
                 binding.leftHint?.alpha = 0f
                 binding.rightHint?.alpha = 0f
                 binding.bottomHint?.alpha = normalizedDistance
+                topHintView?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = normalizedDistance
+                topEdgeOverlayView?.alpha = 0f
+            }
+            deltaY < -220f -> {
+                // Dragging up (Favourite)
+                binding.leftHint?.alpha = 0f
+                binding.rightHint?.alpha = 0f
+                binding.bottomHint?.alpha = 0f
+                topHintView?.alpha = normalizedDistance
+                binding.leftEdgeOverlay.alpha = 0f
+                binding.rightEdgeOverlay.alpha = 0f
+                binding.bottomEdgeOverlay.alpha = 0f
+                topEdgeOverlayView?.alpha = normalizedDistance
             }
             else -> {
                 // Near center
                 binding.leftHint?.alpha = 0f
                 binding.rightHint?.alpha = 0f
                 binding.bottomHint?.alpha = 0f
+                topHintView?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = 0f
+                topEdgeOverlayView?.alpha = 0f
             }
         }
         
@@ -124,6 +155,7 @@ class FullScreenMovieCard @JvmOverloads constructor(
                 abs(deltaX) > abs(deltaY) && deltaX < -dragThreshold -> WatchState.WATCHED
                 abs(deltaX) > abs(deltaY) && deltaX > dragThreshold -> WatchState.WILL_WATCH
                 deltaY > dragThreshold * 1.4f -> WatchState.NOT_INTERESTED // Still very deliberate
+                deltaY < -dragThreshold * 1.2f -> WatchState.FAVOURITE
                 else -> null
             }
             
@@ -176,14 +208,16 @@ class FullScreenMovieCard @JvmOverloads constructor(
     }
     
     private fun animateCardOffScreen(deltaX: Float, deltaY: Float) {
-        val targetX = if (abs(deltaX) > abs(deltaY)) {
+        val horizontalDominant = abs(deltaX) > abs(deltaY)
+        val targetX = if (horizontalDominant) {
             if (deltaX < 0) -width * 1.5f else width * 1.5f
         } else {
             translationX
         }
         
-        val targetY = if (abs(deltaX) <= abs(deltaY)) {
-            height * 1.5f
+        val targetY = if (!horizontalDominant) {
+            // vertical swipe: up for Favourite, down for Not Interested
+            if (deltaY < 0) -height * 1.5f else height * 1.5f
         } else {
             translationY
         }
@@ -221,9 +255,11 @@ class FullScreenMovieCard @JvmOverloads constructor(
                 binding.leftHint?.alpha = 0f
                 binding.rightHint?.alpha = 0f
                 binding.bottomHint?.alpha = 0f
+                topHintView?.alpha = 0f
                 binding.leftEdgeOverlay.alpha = 0f
                 binding.rightEdgeOverlay.alpha = 0f
                 binding.bottomEdgeOverlay.alpha = 0f
+                topEdgeOverlayView?.alpha = 0f
             }
             .start()
     }

@@ -92,11 +92,15 @@ class MovieListAdapter(
             // Set movie data
             movieTitle.text = movie.title
             movieOverview.text = movie.overview ?: "No overview available"
-            movieReleaseDate.text = if (movie.releaseDate?.length ?: 0 >= 4) {
-                movie.releaseDate!!.substring(0, 4)
-            } else {
-                "Unknown"
-            }
+            // Show year and genres next to it
+            val yearText = if (movie.releaseDate?.length ?: 0 >= 4) movie.releaseDate!!.substring(0, 4) else "Unknown"
+            val genreResolver = try {
+                val root = itemView.rootView.findViewById<android.view.ViewGroup>(android.R.id.content)
+                @Suppress("UNCHECKED_CAST")
+                root?.getTag(com.example.watchbook.R.id.tag_genre_resolver) as? (List<Int>) -> String
+            } catch (_: Exception) { null }
+            val genresText = try { genreResolver?.invoke(movie.genreIds).orEmpty() } catch (_: Exception) { "" }
+            movieReleaseDate.text = if (genresText.isNotBlank()) "$yearText • $genresText" else yearText
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath, ImageLoader.SIZE_W500)
 
@@ -203,6 +207,10 @@ class MovieListAdapter(
                 }
                 com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> {
                     watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                    watchedBadge.visibility = View.VISIBLE
+                }
+                com.example.watchbook.domain.model.WatchState.FAVOURITE -> {
+                    watchedBadge.setImageResource(com.example.watchbook.R.drawable.ic_stamp_favourite)
                     watchedBadge.visibility = View.VISIBLE
                 }
                 com.example.watchbook.domain.model.WatchState.NONE -> {

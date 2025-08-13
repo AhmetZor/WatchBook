@@ -55,7 +55,7 @@ class SearchViewModel @Inject constructor(
     val availableStreamingProviders: StateFlow<List<StreamingProvider>> = _availableStreamingProviders
 
     private val _availableMovieStatuses = MutableStateFlow<List<MovieStatus>>(
-        listOf(MovieStatus.WATCHED, MovieStatus.WILL_WATCH, MovieStatus.NOT_INTERESTED)
+        listOf(MovieStatus.FAVOURITE, MovieStatus.WATCHED, MovieStatus.WILL_WATCH, MovieStatus.NOT_INTERESTED)
     )
     val availableMovieStatuses: StateFlow<List<MovieStatus>> = _availableMovieStatuses
 

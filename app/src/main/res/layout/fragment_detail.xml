@@ -222,6 +222,20 @@
                         app:backgroundTint="@color/watch_state_not_interested"
                         app:cornerRadius="8dp" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/menuFavouriteButton"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:text="Favourite"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/white"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        app:backgroundTint="@color/watch_state_favourite"
+                        app:cornerRadius="8dp" />
+
                 </LinearLayout>
 
             </LinearLayout>

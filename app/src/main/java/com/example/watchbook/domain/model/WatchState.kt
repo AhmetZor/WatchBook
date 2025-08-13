@@ -7,6 +7,7 @@ enum class WatchState {
     WATCHED,
     WILL_WATCH,
     NOT_INTERESTED,
+    FAVOURITE,
     NONE
 }
 

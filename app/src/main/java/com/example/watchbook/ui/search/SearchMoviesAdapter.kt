@@ -64,10 +64,15 @@ class SearchMoviesAdapter(
         fun bind(movie: Movie) {
             title.text = movie.title
             overview.text = movie.overview ?: "No overview available"
-            releaseDate.text = movie.releaseDate?.let { 
-                // Extract year from date (format: "YYYY-MM-DD")
-                it.take(4)
-            } ?: "Unknown"
+            // Year + genres next to it
+            val yearText = movie.releaseDate?.take(4) ?: "Unknown"
+            val genreResolver = try {
+                val root = itemView.rootView.findViewById<android.view.ViewGroup>(android.R.id.content)
+                @Suppress("UNCHECKED_CAST")
+                root?.getTag(com.example.watchbook.R.id.tag_genre_resolver) as? (List<Int>) -> String
+            } catch (_: Exception) { null }
+            val genresText = try { genreResolver?.invoke(movie.genreIds).orEmpty() } catch (_: Exception) { "" }
+            releaseDate.text = if (genresText.isNotBlank()) "$yearText • $genresText" else yearText
 
             // Load poster image using utility
             ImageLoader.loadMoviePoster(poster, movie.posterPath)
@@ -183,6 +188,10 @@ class SearchMoviesAdapter(
                 }
                 WatchState.NOT_INTERESTED -> {
                     watchedIndicator.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
+                    watchedIndicator.visibility = View.VISIBLE
+                }
+                WatchState.FAVOURITE -> {
+                    watchedIndicator.setImageResource(com.example.watchbook.R.drawable.ic_stamp_favourite)
                     watchedIndicator.visibility = View.VISIBLE
                 }
                 WatchState.NONE -> {

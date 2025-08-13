@@ -337,6 +337,11 @@ class MovieCardView @JvmOverloads constructor(
                 stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_notinterested)
                 stampOverlay.visibility = android.view.View.VISIBLE
             }
+            WatchState.FAVOURITE -> {
+                Timber.d("MovieCardView: Setting FAVOURITE stamp for ${movie?.title}")
+                stampOverlay.setImageResource(com.example.watchbook.R.drawable.ic_stamp_favourite)
+                stampOverlay.visibility = android.view.View.VISIBLE
+            }
             WatchState.NONE -> {
                 Timber.d("MovieCardView: Hiding stamp for ${movie?.title}")
                 stampOverlay.visibility = android.view.View.GONE
