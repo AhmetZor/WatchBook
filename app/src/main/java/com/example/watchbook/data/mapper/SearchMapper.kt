@@ -16,7 +16,7 @@ import com.example.watchbook.domain.model.StreamingProvider
  * Mappers for search-related DTOs to domain models
  */
 
-fun SearchMovieDto.toDomain(isWatched: Boolean = false): Movie {
+fun SearchMovieDto.toDomain(): Movie {
     return Movie(
         id = id,
         title = title,
@@ -25,12 +25,11 @@ fun SearchMovieDto.toDomain(isWatched: Boolean = false): Movie {
         overview = overview,
         releaseDate = releaseDate,
         genreIds = genreIds ?: emptyList(),
-        voteAverage = voteAverage,
-        isWatched = isWatched
+        voteAverage = voteAverage
     )
 }
 
-fun DiscoverMovieDto.toDomain(isWatched: Boolean = false): Movie {
+fun DiscoverMovieDto.toDomain(): Movie {
     return Movie(
         id = id,
         title = title,
@@ -39,8 +38,7 @@ fun DiscoverMovieDto.toDomain(isWatched: Boolean = false): Movie {
         overview = overview,
         releaseDate = releaseDate,
         genreIds = genreIds ?: emptyList(),
-        voteAverage = voteAverage,
-        isWatched = isWatched
+        voteAverage = voteAverage
     )
 }
 
@@ -64,18 +62,18 @@ fun GenresResponseDto.toDomain(): List<Genre> {
 /**
  * Extension functions for converting search results to domain models
  */
-fun PagedResponseDto<SearchMovieDto>.searchToDomain(watchedMovieIds: Set<Int> = emptySet()): SearchResult {
+fun PagedResponseDto<SearchMovieDto>.searchToDomain(): SearchResult {
     return SearchResult(
-        movies = results.map { it.toDomain(isWatched = watchedMovieIds.contains(it.id)) },
+        movies = results.map { it.toDomain() },
         totalResults = total_pages * results.size, // Approximate
         currentPage = page,
         totalPages = total_pages
     )
 }
 
-fun PagedResponseDto<DiscoverMovieDto>.discoverToDomain(watchedMovieIds: Set<Int> = emptySet()): SearchResult {
+fun PagedResponseDto<DiscoverMovieDto>.discoverToDomain(): SearchResult {
     return SearchResult(
-        movies = results.map { it.toDomain(isWatched = watchedMovieIds.contains(it.id)) },
+        movies = results.map { it.toDomain() },
         totalResults = total_pages * results.size, // Approximate
         currentPage = page,
         totalPages = total_pages

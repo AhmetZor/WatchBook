@@ -69,24 +69,6 @@ class StampGridAdapter(
             submitList(newList)
         }
     }
-    
-    /**
-     * Update a specific movie's watch state in the adapter
-     * This is useful when a movie's watch state changes and we need to update its display immediately
-     */
-    fun updateMovieWatchState(movieId: Int, newWatchState: WatchState) {
-        val currentList = currentList.toMutableList()
-        val index = currentList.indexOfFirst { it.id == movieId }
-        if (index != -1) {
-            val movie = currentList[index]
-            val updatedMovie = movie.copy(watchState = newWatchState, isWatched = (newWatchState == WatchState.WATCHED))
-            currentList[index] = updatedMovie
-            Timber.d("StampGridAdapter: Updated movie ${movie.title} watch state to $newWatchState at position $index")
-            submitList(currentList)
-        } else {
-            Timber.d("StampGridAdapter: Movie with ID $movieId not found in current list")
-        }
-    }
 
     inner class StampGridViewHolder(
         private val binding: ItemMovieStampGridBinding

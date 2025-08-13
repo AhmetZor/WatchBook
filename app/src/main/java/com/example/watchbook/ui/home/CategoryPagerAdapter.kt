@@ -112,7 +112,7 @@ class CategoryPagerAdapter(
 
         fun bind(category: MovieCategory, position: Int) {
             if (currentCategory == category && movieAdapter != null) {
-                Timber.d("Category ${category.displayName} already bound, restoring scroll state")
+                Timber.d("Category ${category::class.simpleName} already bound, restoring scroll state")
                 // Restore scroll state if we have it
                 persistentScrollStates[position]?.let { scrollPosition ->
                     restoreScrollState(scrollPosition)
@@ -121,7 +121,7 @@ class CategoryPagerAdapter(
             }
             
             currentCategory = category
-            Timber.d("Binding category page: ${category.displayName}")
+            Timber.d("Binding category page: ${category::class.simpleName}")
 
             // Create adapter for this category if needed
             if (movieAdapter == null) {
@@ -129,7 +129,7 @@ class CategoryPagerAdapter(
                     movieClickHandler
                 )
                 binding.categoryRecyclerView.adapter = movieAdapter
-                Timber.d("Created new MovieListAdapter for ${category.displayName}")
+                Timber.d("Created new MovieListAdapter for ${category::class.simpleName}")
             }
 
             // Load movies for this category
@@ -139,13 +139,13 @@ class CategoryPagerAdapter(
                 collectJob = lifecycleOwner.lifecycleScope.launch {
                     lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                         moviesFlow.collectLatest { pagingData ->
-                            Timber.d("Loading movies for ${category.displayName}")
+                         Timber.d("Loading movies for ${category::class.simpleName}")
                             movieAdapter?.submitData(pagingData)
                             // Restore scroll state after data is loaded
                             persistentScrollStates[position]?.let { scrollPosition ->
                                 binding.categoryRecyclerView.post {
                                     restoreScrollState(scrollPosition)
-                                    Timber.d("Auto-restored scroll position $scrollPosition for ${category.displayName}")
+                                     Timber.d("Auto-restored scroll position $scrollPosition for ${category::class.simpleName}")
                                 }
                             }
                         }
@@ -167,7 +167,7 @@ class CategoryPagerAdapter(
                 binding.categoryRecyclerView.post {
                     try {
                         layoutManager.scrollToPositionWithOffset(position, 0)
-                        Timber.d("Restored scroll position: $position for category: ${currentCategory?.displayName}")
+                         Timber.d("Restored scroll position: $position for category: ${currentCategory?.let { it::class.simpleName }}")
                     } catch (e: Exception) {
                         Timber.w(e, "Failed to restore scroll position $position")
                         // Fallback to simple scroll

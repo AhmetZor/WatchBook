@@ -34,9 +34,15 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val path = requireArguments().getString(ARG_CATEGORY_PATH) ?: MovieCategory.Popular.path
-        category = MovieCategory.fromPath(path)
-        Timber.d("Fragment created for category: ${category.displayName}")
+        val path = requireArguments().getString(ARG_CATEGORY_PATH)
+        category = when (path) {
+            MovieCategory.Popular::class.simpleName -> MovieCategory.Popular
+            MovieCategory.NowPlaying::class.simpleName -> MovieCategory.NowPlaying
+            MovieCategory.Upcoming::class.simpleName -> MovieCategory.Upcoming
+            MovieCategory.TopRated::class.simpleName -> MovieCategory.TopRated
+            else -> MovieCategory.Popular
+        }
+        Timber.d("Fragment created for category: ${category::class.simpleName}")
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -50,8 +56,8 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
 
         val onMovieClick: (Movie) -> Unit = { movie ->
             saveCurrentScroll()
-            val action = HomeFragmentDirections.actionHomeToDetail(movie.id)
-            findNavController().navigate(action)
+            val bundle = android.os.Bundle().apply { putInt("movieId", movie.id) }
+            findNavController().navigate(R.id.action_home_to_detail, bundle)
         }
         // Deprecated toggle/isWatched callbacks are unused; full-screen interaction invokes explicit setMovieWatchState
 
@@ -82,16 +88,16 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
             }
         })
 
-        Timber.d("View created for category: ${category.displayName}")
+        Timber.d("View created for category: ${category::class.simpleName}")
 
         // Start collecting data only when the fragment is properly attached
         // Use post to ensure the fragment is fully initialized
         view.post {
             if (isAdded && !isDetached && !isDataCollectionStarted) {
-                Timber.d("Posting data collection start for category: ${category.displayName}")
+                Timber.d("Posting data collection start for category: ${category::class.simpleName}")
                 startDataCollection()
             } else {
-                Timber.d("Skipping data collection start for category: ${category.displayName} - isAdded: $isAdded, isDetached: $isDetached, isDataCollectionStarted: $isDataCollectionStarted")
+                Timber.d("Skipping data collection start for category: ${category::class.simpleName} - isAdded: $isAdded, isDetached: $isDetached, isDataCollectionStarted: $isDataCollectionStarted")
             }
         }
     }
@@ -103,7 +109,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         }
         
         if (isDataCollectionStarted) {
-            Timber.w("Data collection already started for category: ${category.displayName}")
+            Timber.w("Data collection already started for category: ${category::class.simpleName}")
             return
         }
         
@@ -117,7 +123,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
             }
             
             isDataCollectionStarted = true
-            Timber.d("Starting data collection for category: ${category.displayName}")
+            Timber.d("Starting data collection for category: ${category::class.simpleName}")
             
             viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 try {
@@ -126,22 +132,22 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
                         // Use a fresh Flow each time to prevent collection conflicts
                         val moviesFlow = viewModel.getCachedMoviesForCategory(category)
                         
-                        Timber.d("Starting to collect from Flow for category: ${category.displayName}")
+                         Timber.d("Starting to collect from Flow for category: ${category::class.simpleName}")
                         
                         moviesFlow.collectLatest { paging: androidx.paging.PagingData<Movie> ->
                             if (isAdded && !isDetached) {
                                 try {
-                                    Timber.d("Received paging data for category: ${category.displayName}")
+                                     Timber.d("Received paging data for category: ${category::class.simpleName}")
                                     adapter.submitData(paging)
                                     recyclerView.post { restoreSavedScrollIfNeeded() }
                                 } catch (e: Exception) {
-                                    Timber.e(e, "Error submitting data to adapter for category: ${category.displayName}")
+                                     Timber.e(e, "Error submitting data to adapter for category: ${category::class.simpleName}")
                                 }
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    Timber.e(e, "Error collecting movies for category: ${category.displayName}")
+                     Timber.e(e, "Error collecting movies for category: ${category::class.simpleName}")
                 }
             }
         }
@@ -152,7 +158,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         // Only start data collection if it hasn't been started and the fragment is properly attached
         // This is a fallback in case onViewCreated didn't trigger data collection
         if (isAdded && !isDetached && !isDataCollectionStarted && ::adapter.isInitialized) {
-            Timber.d("Starting data collection from onResume for category: ${category.displayName}")
+            Timber.d("Starting data collection from onResume for category: ${category::class.simpleName}")
             startDataCollection()
         }
         recyclerView.post { restoreSavedScrollIfNeeded() }
@@ -166,14 +172,14 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         if (this::fullScreenManager.isInitialized) {
             fullScreenManager.destroy()
         }
-        Timber.d("Fragment destroyed for category: ${category.displayName}, reset data collection flag")
+        Timber.d("Fragment destroyed for category: ${category::class.simpleName}, reset data collection flag")
     }
     
     override fun onDestroy() {
         super.onDestroy()
         // Ensure cleanup when fragment is completely destroyed
         isDataCollectionStarted = false
-        Timber.d("Fragment completely destroyed for category: ${category.displayName}")
+        Timber.d("Fragment completely destroyed for category: ${category::class.simpleName}")
     }
 
     companion object {
@@ -181,7 +187,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
 
         fun newInstance(category: MovieCategory): CategoryPageFragment {
             return CategoryPageFragment().apply {
-                arguments = bundleOf(ARG_CATEGORY_PATH to category.path)
+                arguments = bundleOf(ARG_CATEGORY_PATH to category::class.simpleName)
             }
         }
     }
@@ -196,7 +202,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
         val state = lm.onSaveInstanceState()
         viewModel.saveListLayoutManagerState(category, state)
-        Timber.d("Saved list LM state for ${category.displayName}")
+        Timber.d("Saved list LM state for ${category::class.simpleName}")
     }
 
     private fun restoreSavedScrollIfNeeded() {
@@ -210,7 +216,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         // Only restore when we have content
         if (adapter.itemCount == 0) return
         lm.onRestoreInstanceState(state)
-        Timber.d("Restored list LM state for ${category.displayName}")
+        Timber.d("Restored list LM state for ${category::class.simpleName}")
         hasRestoredScroll = true
     }
 }

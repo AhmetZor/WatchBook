@@ -32,7 +32,7 @@ class SearchHeaderAdapter(
         fun onRemoveGenre(id: Int)
         fun onRemoveProvider(id: Int)
         fun onRemoveCountry(code: String)
-        fun onRemoveMovieStatus(status: MovieStatus)
+        fun onRemoveMovieStatus(status: WatchState)
     }
 
     private var isSortVisible: Boolean = false
@@ -44,7 +44,7 @@ class SearchHeaderAdapter(
     private var availableProvidersCount: Int = 0
     private var availableGenresCount: Int = 0
     private var availableCountriesCount: Int = Country.getPopularCountries().size
-    private var availableStatusesCount: Int = MovieStatus.values().size
+    private var availableStatusesCount: Int = WatchState.values().size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HeaderViewHolder {
         val binding = ItemSearchHeaderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -220,9 +220,9 @@ class SearchHeaderAdapter(
             // Countries
             renderCountryChips(filters.countries)
 
-            // Movie statuses
-            renderStatusChips(filters.selectedMovieStatuses)
-            renderStatusDescription(filters.selectedMovieStatuses)
+            // Watch states
+            renderStatusChips(filters.selectedWatchStates)
+            renderStatusDescription(filters.selectedWatchStates)
 
             // Add button visibility
             if (availableProvidersCount > 0) {
@@ -238,7 +238,7 @@ class SearchHeaderAdapter(
             }
 
             filterBinding.countryAddContainer.visibility = if (filters.countries.size >= availableCountriesCount) View.GONE else View.VISIBLE
-            filterBinding.movieStatusAddContainer.visibility = if (filters.selectedMovieStatuses.size >= availableStatusesCount) View.GONE else View.VISIBLE
+            filterBinding.movieStatusAddContainer.visibility = if (filters.selectedWatchStates.size >= availableStatusesCount) View.GONE else View.VISIBLE
         }
 
         private fun renderGenreChips(genres: List<Genre>) {
@@ -271,24 +271,32 @@ class SearchHeaderAdapter(
             }
         }
 
-        private fun renderStatusChips(statuses: Set<MovieStatus>) {
+        private fun renderStatusChips(statuses: Set<WatchState>) {
             filterBinding.movieStatusChipGroup.removeAllViews()
             statuses.forEach { status ->
-                val chip = createRemovableChip(status.displayName) {
+                val chip = createRemovableChip(status.toLabel()) {
                     callbacks.onRemoveMovieStatus(status)
                 }
                 filterBinding.movieStatusChipGroup.addView(chip)
             }
         }
 
-        private fun renderStatusDescription(selected: Set<MovieStatus>) {
+        private fun renderStatusDescription(selected: Set<WatchState>) {
             val description = when {
                 selected.isEmpty() -> "Showing all movies (no status filter)"
-                selected.size == 1 -> "Showing only ${selected.first().displayName} movies"
-                selected.size == 2 -> "Showing ${selected.first().displayName} and ${selected.last().displayName} movies"
+                selected.size == 1 -> "Showing only ${selected.first().toLabel()} movies"
+                selected.size == 2 -> "Showing ${selected.first().toLabel()} and ${selected.last().toLabel()} movies"
                 else -> "Showing ${selected.size} specific movie statuses"
             }
             filterBinding.movieStatusDescription.text = description
+        }
+
+        private fun WatchState.toLabel(): String = when (this) {
+            WatchState.FAVOURITE -> "Favourite"
+            WatchState.WATCHED -> "Watched"
+            WatchState.WILL_WATCH -> "Will Watch"
+            WatchState.NOT_INTERESTED -> "Not Interested"
+            WatchState.NONE -> "Not Marked"
         }
 
         private fun createRemovableChip(text: String, onRemove: () -> Unit): Chip {

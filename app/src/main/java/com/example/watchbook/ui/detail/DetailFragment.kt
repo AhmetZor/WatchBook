@@ -414,8 +414,8 @@ class DetailFragment : Fragment() {
         binding.root.findViewById<TextView>(R.id.ratingChip)?.let { chip ->
             chip.text = "★ ${String.format("%.1f", movieDetails.voteAverage)} (${movieDetails.voteCount})"
         }
-        binding.root.findViewById<TextView>(R.id.originalLanguageChip)?.let { chip ->
-            chip.text = getLanguageDisplayName(movieDetails.originalLanguageCode)
+            binding.root.findViewById<TextView>(R.id.originalLanguageChip)?.let { chip ->
+            chip.text = getLanguageDisplayName(movieDetails.originalLanguage)
         }
         renderProviders(movieDetails)
     }

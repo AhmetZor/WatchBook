@@ -199,8 +199,8 @@ class SearchFragment : Fragment() {
                 viewModel.removeCountryFilter(code)
             }
 
-            override fun onRemoveMovieStatus(status: MovieStatus) {
-                viewModel.removeMovieStatusFilter(status)
+            override fun onRemoveMovieStatus(status: WatchState) {
+                viewModel.removeWatchStateFilter(status)
             }
         })
 
@@ -282,7 +282,7 @@ class SearchFragment : Fragment() {
                     viewModel.availableStreamingProviders.collectLatest { providers ->
                         headerAdapter.updateAvailableCounts(
                             providersCount = providers.size,
-                            statusesCount = viewModel.getAvailableMovieStatusesCount(),
+                            statusesCount = viewModel.getAvailableWatchStatesCount(),
                             countriesCount = viewModel.getAvailableCountriesCount()
                         )
                     }
@@ -419,12 +419,12 @@ class SearchFragment : Fragment() {
             .show()
     }
 
-    private fun showMovieStatusSelectionDialog() { // Added this method
+    private fun showMovieStatusSelectionDialog() { // Updated to WatchState
         viewLifecycleOwner.lifecycleScope.launch {
-            val availableStatuses = viewModel.availableMovieStatuses.value
-            val currentSelectedStatuses = viewModel.filters.value.selectedMovieStatuses
+            val availableStatuses = viewModel.availableWatchStates.value
+            val currentSelectedStatuses = viewModel.filters.value.selectedWatchStates
 
-            val statusNames = availableStatuses.map { it.displayName }.toTypedArray()
+            val statusNames = availableStatuses.map { it.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() } }.toTypedArray()
             val checkedItems = availableStatuses.map { currentSelectedStatuses.contains(it) }.toBooleanArray()
 
             AlertDialog.Builder(requireContext())
@@ -436,7 +436,7 @@ class SearchFragment : Fragment() {
                     val selectedStatuses = availableStatuses.filterIndexed { index, _ ->
                         checkedItems[index]
                     }.toSet()
-                    viewModel.setMovieStatusFilters(selectedStatuses)
+                    viewModel.setWatchStateFilters(selectedStatuses)
                 }
                 .setNegativeButton("Cancel", null)
                 .show()

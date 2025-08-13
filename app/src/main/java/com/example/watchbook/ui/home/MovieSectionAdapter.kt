@@ -44,7 +44,7 @@ class MovieSectionAdapter(
         submitList(newSections)
         timber.log.Timber.d("MovieSectionAdapter: Received ${newSections.size} sections")
         newSections.forEachIndexed { index, section ->
-            timber.log.Timber.d("Section $index: ${section.category.displayName} with ${section.movies.size} movies")
+            timber.log.Timber.d("Section $index: ${section.category::class.simpleName} with ${section.movies.size} movies")
         }
     }
 
@@ -87,7 +87,7 @@ class MovieSectionAdapter(
         }
 
         fun bind(section: MovieSection) {
-            sectionTitle.text = section.category.displayName
+            sectionTitle.text = section.category::class.simpleName
             // Submit the list, then restore scroll in the commit callback to avoid being overridden by layout/diff
             val lm = (moviesRecycler.layoutManager as LinearLayoutManager)
             movieAdapter.submitList(section.movies) {
@@ -133,13 +133,13 @@ class MovieSectionAdapter(
             
             // Make section title clickable to navigate to full list view
             sectionTitle.setOnClickListener {
-                timber.log.Timber.d("Section title clicked: ${section.category.displayName}")
+                timber.log.Timber.d("Section title clicked: ${section.category::class.simpleName}")
                 onSectionTitleClick(section.category)
             }
             
-            timber.log.Timber.d("Binding section: ${section.category.displayName} with ${section.movies.size} movies at position $categoryPosition (${if (isEven) "right" else "left"} aligned)")
+            timber.log.Timber.d("Binding section: ${section.category::class.simpleName} with ${section.movies.size} movies at position $categoryPosition (${if (isEven) "right" else "left"} aligned)")
             if (section.movies.isEmpty()) {
-                timber.log.Timber.w("Section ${section.category.displayName} has no movies!")
+                timber.log.Timber.w("Section ${section.category::class.simpleName} has no movies!")
             }
         }
     }

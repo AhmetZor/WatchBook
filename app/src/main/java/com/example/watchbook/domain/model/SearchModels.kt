@@ -4,15 +4,7 @@ package com.example.watchbook.domain.model
  * Search and filtering models for movie search functionality
  */
 
-enum class MovieStatus(val displayName: String, val dbKey: String) { // Added dbKey for mapping
-    FAVOURITE("Favourite", "favourite"),
-    WATCHED("Watched", "watched"),
-    WILL_WATCH("Will Watch", "will_watch"), // Or "want_to_watch" - match your DB
-    NOT_INTERESTED("Not Interested", "not_interested"),
-    NOT_MARKED("Not Marked", "not_marked")
-    // Consider if you need a status for movies with NO status set yet in your DB
-    // UNKNOWN("Unknown", "unknown") // Or similar
-}
+// Use WatchState directly for filtering; avoid duplicating status enums
 
 data class SearchFilters(
     val yearRange: IntRange? = null,
@@ -21,7 +13,7 @@ data class SearchFilters(
     val genres: List<Int> = emptyList(), // Genre IDs for TMDB API
     val countries: List<Country> = emptyList(), // Multiple countries support
     val includeAdult: Boolean = false,
-    val selectedMovieStatuses: Set<MovieStatus> = emptySet(), // Empty set means show all movies
+    val selectedWatchStates: Set<WatchState> = emptySet(), // Empty set means show all movies
     val minRating: Float? = null,
     val maxRating: Float? = null
 ) {
@@ -34,11 +26,11 @@ data class SearchFilters(
                 minRating == null &&
                 maxRating == null &&
                 includeAdult == false && // Adult content is always filtered out
-                selectedMovieStatuses.isEmpty() // Consider empty status set as "no filters"
+                selectedWatchStates.isEmpty() // Consider empty set as "no filters"
     }
     
     fun hasClientSideFilters(): Boolean {
-        return lengthRange != null || (selectedMovieStatuses.size != MovieStatus.values().size)
+        return lengthRange != null
     }
     
     fun getTmdbSupportedFilters(): SearchFilters {

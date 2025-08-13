@@ -120,7 +120,7 @@ class SearchMoviesPagingSource(
                 in favouriteIds -> WatchState.FAVOURITE
                 else -> WatchState.NONE
             }
-            dto.toDomain(isWatched = (watchState == WatchState.WATCHED)).copy(watchState = watchState)
+            dto.toDomain().copy(watchState = watchState)
         }
     }
     
@@ -194,12 +194,12 @@ class SearchMoviesPagingSource(
                 in favouriteIds -> WatchState.FAVOURITE
                 else -> WatchState.NONE
             }
-            dto.toDomain(isWatched = (watchState == WatchState.WATCHED)).copy(watchState = watchState)
+            dto.toDomain().copy(watchState = watchState)
         }
     }
 
     private suspend fun applyClientSideFiltering(movies: List<Movie>): List<Movie> {
-        val selectedStatuses = query.filters.selectedMovieStatuses
+        val selectedStatuses = query.filters.selectedWatchStates
 
         // If no statuses are selected (empty set), show all movies (no filtering)
         if (selectedStatuses.isEmpty()) {
@@ -208,7 +208,8 @@ class SearchMoviesPagingSource(
         }
         
         // If all statuses are selected, no filtering needed
-        if (selectedStatuses.size >= com.example.watchbook.domain.model.MovieStatus.values().size) {
+        // If all watch states are selected, no filtering needed
+        if (selectedStatuses.size >= com.example.watchbook.domain.model.WatchState.values().size) {
             Timber.d("All movie statuses selected, showing all movies")
             return movies
         }
@@ -218,17 +219,8 @@ class SearchMoviesPagingSource(
         // Use the watch states that were already fetched and applied to the movies
         // No need to make additional database calls since we already have the watch states
             val filteredMovies = movies.filter { movie ->
-            // Map WatchState to MovieStatus for filtering
-            val movieStatus = when (movie.watchState) {
-                WatchState.WATCHED -> com.example.watchbook.domain.model.MovieStatus.WATCHED
-                WatchState.WILL_WATCH -> com.example.watchbook.domain.model.MovieStatus.WILL_WATCH
-                WatchState.NOT_INTERESTED -> com.example.watchbook.domain.model.MovieStatus.NOT_INTERESTED
-                    WatchState.FAVOURITE -> com.example.watchbook.domain.model.MovieStatus.FAVOURITE
-                WatchState.NONE -> com.example.watchbook.domain.model.MovieStatus.NOT_MARKED
-            }
-            
-            // Keep the movie if its status matches any of the selected statuses
-            selectedStatuses.contains(movieStatus)
+            // Keep the movie if its watch state matches any of the selected states
+            selectedStatuses.contains(movie.watchState)
         }
         
         Timber.d("Filtered ${movies.size} movies down to ${filteredMovies.size} movies")

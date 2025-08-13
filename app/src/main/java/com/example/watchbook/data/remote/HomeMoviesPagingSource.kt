@@ -23,7 +23,7 @@ class HomeMoviesPagingSource(
     private val uniqueId = System.currentTimeMillis() + category.hashCode() + this.hashCode()
     
     init {
-        Timber.d("Created HomeMoviesPagingSource for ${category.displayName} with unique ID: $uniqueId")
+        Timber.d("Created HomeMoviesPagingSource for ${category::class.simpleName} with unique ID: $uniqueId")
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Movie> {
@@ -34,7 +34,7 @@ class HomeMoviesPagingSource(
             val notInterestedIds = movieStatusDao.getMovieIdsByWatchState(WatchState.NOT_INTERESTED).first().toSet()
             val favouriteIds = movieStatusDao.getMovieIdsByWatchState(WatchState.FAVOURITE).first().toSet()
             
-            Timber.d("Loading home page: $page for category: ${category.displayName} with PagingSource ID: $uniqueId")
+            Timber.d("Loading home page: $page for category: ${category::class.simpleName} with PagingSource ID: $uniqueId")
             
             val response = when (category) {
                 MovieCategory.Popular -> api.popularMovies(page)
@@ -53,12 +53,11 @@ class HomeMoviesPagingSource(
                     else -> WatchState.NONE
                 }
                 movie.copy(
-                    isWatched = (watchState == WatchState.WATCHED),
                     watchState = watchState
                 )
             }
             
-            Timber.d("Loaded ${movies.size} movies from API for ${category.displayName} page $page")
+            Timber.d("Loaded ${movies.size} movies from API for ${category::class.simpleName} page $page")
             
             LoadResult.Page(
                 data = movies,
@@ -67,7 +66,7 @@ class HomeMoviesPagingSource(
             )
             
         } catch (e: Exception) {
-            Timber.e(e, "Failed to load home page for category: ${category.displayName}")
+            Timber.e(e, "Failed to load home page for category: ${category::class.simpleName}")
             LoadResult.Error(e)
         }
     }

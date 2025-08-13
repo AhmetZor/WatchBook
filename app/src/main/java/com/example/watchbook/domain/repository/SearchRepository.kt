@@ -12,20 +12,9 @@ interface SearchRepository {
      */
     fun searchMovies(query: SearchQuery): Flow<PagingData<Movie>>
     
-    /**
-     * Get available genres for filtering
-     */
-    suspend fun getAvailableGenres(): List<Genre>
+    // Genres are now provided by a dedicated GenresRepository
     
-    /**
-     * Get available streaming providers for filtering
-     */
-    suspend fun getAvailableStreamingProviders(): List<StreamingProvider>
-    
-    /**
-     * Get watch providers for a specific movie
-     */
-    suspend fun getMovieWatchProviders(movieId: Int): List<StreamingProvider>
+    // Streaming providers for filtering are domain-level constants in StreamingProvider companion.
     
     /**
      * Single page search for immediate results (used for search suggestions, etc.)

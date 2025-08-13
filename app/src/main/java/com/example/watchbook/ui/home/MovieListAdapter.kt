@@ -61,9 +61,8 @@ class MovieListAdapter(
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int, payloads: MutableList<Any>) {
-        val hasWatchedPayload = payloads.contains(com.example.watchbook.utils.MovieDiffUtil.PAYLOAD_WATCHED)
         val hasWatchStatePayload = payloads.contains(com.example.watchbook.utils.MovieDiffUtil.PAYLOAD_WATCH_STATE)
-        if (hasWatchedPayload || hasWatchStatePayload) {
+        if (hasWatchStatePayload) {
             val movie = getItem(position) ?: return
             holder.bindWatchStateOnlyDomain(movie.watchState)
         } else {

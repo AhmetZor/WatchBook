@@ -11,6 +11,5 @@ data class Movie(
     val releaseDate: String?,
     val genreIds: List<Int> = emptyList(),
     val voteAverage: Double? = null,
-    val isWatched: Boolean = false,
     val watchState: WatchState = WatchState.NONE
 )

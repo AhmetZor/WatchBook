@@ -8,7 +8,6 @@ import com.example.watchbook.domain.model.Movie
  * Used across all movie adapters to ensure consistent behavior.
  */
 object MovieDiffUtil : DiffUtil.ItemCallback<Movie>() {
-    const val PAYLOAD_WATCHED: String = "MOVIE_PAYLOAD_WATCHED"
     const val PAYLOAD_WATCH_STATE: String = "MOVIE_PAYLOAD_WATCH_STATE"
     
     override fun areItemsTheSame(oldItem: Movie, newItem: Movie): Boolean {
@@ -22,7 +21,6 @@ object MovieDiffUtil : DiffUtil.ItemCallback<Movie>() {
     override fun getChangePayload(oldItem: Movie, newItem: Movie): Any? {
         if (oldItem.id != newItem.id) return null
         if (oldItem.watchState != newItem.watchState) return PAYLOAD_WATCH_STATE
-        if (oldItem.isWatched != newItem.isWatched) return PAYLOAD_WATCHED
         return null
     }
 }

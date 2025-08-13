@@ -26,7 +26,6 @@ data class MovieDetails(
     val productionCompanies: List<ProductionCompany>,
     val isWatched: Boolean = false,
     val watchState: WatchState = WatchState.NONE,
-    val originalLanguageCode: String = originalLanguage,
     val userRegionProviders: WatchProviders? = null
 )
 

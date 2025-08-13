@@ -54,10 +54,10 @@ class SearchViewModel @Inject constructor(
     private val _availableStreamingProviders = MutableStateFlow<List<StreamingProvider>>(emptyList())
     val availableStreamingProviders: StateFlow<List<StreamingProvider>> = _availableStreamingProviders
 
-    private val _availableMovieStatuses = MutableStateFlow<List<MovieStatus>>(
-        listOf(MovieStatus.FAVOURITE, MovieStatus.WATCHED, MovieStatus.WILL_WATCH, MovieStatus.NOT_INTERESTED)
+    private val _availableWatchStates = MutableStateFlow<List<WatchState>>(
+        listOf(WatchState.FAVOURITE, WatchState.WATCHED, WatchState.WILL_WATCH, WatchState.NOT_INTERESTED)
     )
-    val availableMovieStatuses: StateFlow<List<MovieStatus>> = _availableMovieStatuses
+    val availableWatchStates: StateFlow<List<WatchState>> = _availableWatchStates
 
     // Error state
     private val _errorMessage = MutableStateFlow<String?>(null)
@@ -199,20 +199,7 @@ class SearchViewModel @Inject constructor(
         updateFilters(_filters.value.copy(streamingProviders = currentProviders))
     }
     
-    fun toggleWatched(movie: Movie) {
-        viewModelScope.launch {
-            try {
-                val newStatus = movieRepository.toggleWatchedStatus(movie.id)
-                Timber.d("Toggled watched status for ${movie.title}: $newStatus")
-                
-                // Refresh the search results to reflect the status change
-                // This will trigger a new search with updated movie statuses
-                updateSearchQuery()
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to toggle watched status for ${movie.title}")
-            }
-        }
-    }
+    // toggleWatched removed in domain; use setMovieWatchState
 
     // Enhanced method to set specific watch state
     fun setMovieWatchState(movie: Movie, watchState: com.example.watchbook.domain.model.WatchState) {
@@ -272,9 +259,9 @@ class SearchViewModel @Inject constructor(
 
 
 
-    fun addMovieStatusFilter(status: MovieStatus) {
+    fun addMovieStatusFilter(status: WatchState) {
         val currentFilters = _filters.value
-        val newStatuses = currentFilters.selectedMovieStatuses.toMutableSet()
+        val newStatuses = currentFilters.selectedWatchStates.toMutableSet()
         // If "all" were previously selected, and we add one, it means we are now specifically selecting.
         // However, the common UX is that if "all" are selected, adding one doesn't change from "all"
         // unless you are in a dedicated selection UI.
@@ -286,30 +273,36 @@ class SearchViewModel @Inject constructor(
 
         // Let's assume for now these are called from a selection dialog or for chip management
         if (newStatuses.add(status)) { // Add if not already present
-            updateFilters(currentFilters.copy(selectedMovieStatuses = newStatuses))
+            updateFilters(currentFilters.copy(selectedWatchStates = newStatuses))
         }
     }
 
-    fun removeMovieStatusFilter(status: MovieStatus) {
+    fun removeMovieStatusFilter(status: WatchState) {
         val currentFilters = _filters.value
-        val newStatuses = currentFilters.selectedMovieStatuses.toMutableSet()
+        val newStatuses = currentFilters.selectedWatchStates.toMutableSet()
         if (newStatuses.remove(status)) {
             // Allow empty set - don't force reset to all statuses
-            updateFilters(currentFilters.copy(selectedMovieStatuses = newStatuses))
+            updateFilters(currentFilters.copy(selectedWatchStates = newStatuses))
             Timber.d("Removed movie status filter: $status. Remaining filters: $newStatuses")
         }
     }
 
+    // Aliases for updated UI calls
+    fun removeWatchStateFilter(state: WatchState) = removeMovieStatusFilter(state)
+
     // This is better if you have a dialog where user confirms their full selection
-    fun setMovieStatusFilters(statuses: Set<MovieStatus>) {
-        updateFilters(_filters.value.copy(selectedMovieStatuses = statuses))
+    fun setMovieStatusFilters(statuses: Set<WatchState>) {
+        updateFilters(_filters.value.copy(selectedWatchStates = statuses))
     }
+
+    // Alias for updated UI call
+    fun setWatchStateFilters(states: Set<WatchState>) = setMovieStatusFilters(states)
 
     // Toggle might be useful if clicking a chip in a "current filters" display area
     // directly toggles its presence, and if it's the last one, it resets to "all".
-    fun toggleMovieStatusFilter(status: MovieStatus) {
+    fun toggleMovieStatusFilter(status: WatchState) {
         val currentFilters = _filters.value
-        var newStatuses = currentFilters.selectedMovieStatuses.toMutableSet()
+        var newStatuses = currentFilters.selectedWatchStates.toMutableSet()
 
         if (newStatuses.contains(status)) {
             newStatuses.remove(status)
@@ -318,11 +311,11 @@ class SearchViewModel @Inject constructor(
             newStatuses.add(status)
         }
         
-        Timber.d("Toggling movie status filter: $status. Current filters: $newStatuses")
+        Timber.d("Toggling watch state filter: $status. Current filters: $newStatuses")
         // Reset loading state before updating filters to prevent stuck loading
         _isLoading.value = false
-        updateFilters(currentFilters.copy(selectedMovieStatuses = newStatuses))
-        Timber.d("Toggled movie status filter: $status. Current filters: $newStatuses")
+        updateFilters(currentFilters.copy(selectedWatchStates = newStatuses))
+        Timber.d("Toggled watch state filter: $status. Current filters: $newStatuses")
     }
 
 
@@ -332,12 +325,12 @@ class SearchViewModel @Inject constructor(
     }
     
     /** Get a human-readable description of current movie status filters */
-    fun getMovieStatusFilterDescription(): String {
-        val statuses = _filters.value.selectedMovieStatuses
+    fun getWatchStateFilterDescription(): String {
+        val statuses = _filters.value.selectedWatchStates
         return when {
             statuses.isEmpty() -> "Showing all movies (no status filter)"
-            statuses.size == 1 -> "Showing only ${statuses.first().displayName} movies"
-            statuses.size == 2 -> "Showing ${statuses.first().displayName} and ${statuses.last().displayName} movies"
+            statuses.size == 1 -> "Showing only ${statuses.first()} movies"
+            statuses.size == 2 -> "Showing ${statuses.first()} and ${statuses.last()} movies"
             else -> "Showing ${statuses.size} specific movie statuses"
         }
     }
@@ -346,7 +339,7 @@ class SearchViewModel @Inject constructor(
     fun logCurrentFilterState() {
         val filters = _filters.value
         Timber.d("Current filter state:")
-        Timber.d("  - Movie statuses: ${filters.selectedMovieStatuses}")
+        Timber.d("  - Watch states: ${filters.selectedWatchStates}")
         Timber.d("  - Genres: ${filters.genres}")
         Timber.d("  - Countries: ${filters.countries}")
         Timber.d("  - Year range: ${filters.yearRange}")
@@ -371,12 +364,12 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 // Load available genres
-                val genres = searchRepository.getAvailableGenres()
+                val genres = emptyList<Genre>()
                 _availableGenres.value = genres
                 Timber.d("Loaded ${genres.size} available genres")
                 
                 // Load available streaming providers
-                val providers = searchRepository.getAvailableStreamingProviders()
+                val providers = StreamingProvider.getPopularProviders()
                 _availableStreamingProviders.value = providers
                 Timber.d("Loaded ${providers.size} available streaming providers")
                 
@@ -387,32 +380,18 @@ class SearchViewModel @Inject constructor(
         }
     }
     
-    suspend fun getAvailableGenres(): List<Genre> {
-        return try {
-            searchRepository.getAvailableGenres()
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to load genres")
-            emptyList()
-        }
-    }
+    suspend fun getAvailableGenres(): List<Genre> = _availableGenres.value
     
-    suspend fun getAvailableStreamingProviders(): List<StreamingProvider> {
-        return try {
-            searchRepository.getAvailableStreamingProviders()
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to load streaming providers")
-            emptyList()
-        }
-    }
+    suspend fun getAvailableStreamingProviders(): List<StreamingProvider> = _availableStreamingProviders.value
     
     /** Get count of available streaming providers for UI logic */
     fun getAvailableStreamingProvidersCount(): Int {
         return _availableStreamingProviders.value.size
     }
     
-    /** Get count of available movie statuses for UI logic */
-    fun getAvailableMovieStatusesCount(): Int {
-        return _availableMovieStatuses.value.size
+    /** Get count of available watch states for UI logic */
+    fun getAvailableWatchStatesCount(): Int {
+        return _availableWatchStates.value.size
     }
     
     /** Get count of available genres for UI logic */

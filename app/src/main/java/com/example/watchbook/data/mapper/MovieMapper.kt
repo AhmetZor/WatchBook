@@ -14,6 +14,5 @@ fun MovieDto.toDomain(): Movie =
         releaseDate = releaseDate,
         genreIds = genreIds ?: emptyList(),
         voteAverage = voteAverage,
-        isWatched = false, // default
         watchState = WatchState.NONE
     )

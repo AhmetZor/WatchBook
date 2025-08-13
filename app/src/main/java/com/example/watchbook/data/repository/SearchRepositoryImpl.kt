@@ -31,31 +31,7 @@ class SearchRepositoryImpl @Inject constructor(
         ).flow
     }
 
-    override suspend fun getAvailableGenres(): List<Genre> {
-        return try {
-            val response = api.movieGenres()
-            response.toDomain()
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to load genres")
-            emptyList()
-        }
-    }
-
-    override suspend fun getAvailableStreamingProviders(): List<StreamingProvider> {
-        // Return predefined popular providers for now
-        // In a more sophisticated implementation, we could fetch this from TMDB
-        return StreamingProvider.getPopularProviders()
-    }
-
-    override suspend fun getMovieWatchProviders(movieId: Int): List<StreamingProvider> {
-        return try {
-            val response = api.movieWatchProviders(movieId)
-            response.toDomain("US") // Default to US, could be made configurable
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to load watch providers for movie $movieId")
-            emptyList()
-        }
-    }
+    // Genres and provider lists are exposed via dedicated repositories or constants in domain
 
     override suspend fun searchMoviesOnce(query: SearchQuery, page: Int): SearchResult {
         return try {
@@ -119,7 +95,7 @@ class SearchRepositoryImpl @Inject constructor(
             watchRegion = "US",
             withTextQuery = query.text // Experimental parameter
         )
-        return response.discoverToDomain(watchedIds)
+        return response.discoverToDomain()
     }
     
     private suspend fun performSearchDiscoverIntersection(
@@ -185,46 +161,36 @@ class SearchRepositoryImpl @Inject constructor(
             withWatchProviders = filters.toTmdbWatchProvidersString(),
             watchRegion = "US" // Could be made configurable
         )
-        return response.discoverToDomain(watchedIds)
+        return response.discoverToDomain()
     }
 
     private suspend fun applyClientSideFiltering(
         result: SearchResult,
         filters: SearchFilters
     ): SearchResult {
-        val selectedStatuses = filters.selectedMovieStatuses
+        val selectedStates = filters.selectedWatchStates
 
         // If no statuses are selected (empty set), show all movies (no filtering)
-        if (selectedStatuses.isEmpty()) {
+        if (selectedStates.isEmpty()) {
             Timber.d("No movie status filters selected, showing all movies")
             return result
         }
         
-        // If all statuses are selected, no filtering needed
-        if (selectedStatuses.size >= MovieStatus.values().size) {
+        // If all watch states are selected, no filtering needed
+        if (selectedStates.size >= WatchState.values().size) {
             Timber.d("All movie statuses selected, showing all movies")
             return result
         }
 
-        Timber.d("Filtering movies by selected statuses: $selectedStatuses")
+        Timber.d("Filtering movies by selected watch states: $selectedStates")
         
         // Apply filtering using a for loop to handle suspend calls
         val filteredMovies = mutableListOf<Movie>()
         for (movie in result.movies) {
             // Get the actual watch state for this movie
             val watchState = movieStatusDao.getMovieWatchState(movie.id) ?: com.example.watchbook.domain.model.WatchState.NONE
-            
-            // Map WatchState to MovieStatus for filtering
-            val movieStatus = when (watchState) {
-                com.example.watchbook.domain.model.WatchState.WATCHED -> MovieStatus.WATCHED
-                com.example.watchbook.domain.model.WatchState.WILL_WATCH -> MovieStatus.WILL_WATCH
-                com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> MovieStatus.NOT_INTERESTED
-                com.example.watchbook.domain.model.WatchState.FAVOURITE -> MovieStatus.FAVOURITE
-                com.example.watchbook.domain.model.WatchState.NONE -> MovieStatus.NOT_MARKED
-            }
-            
-            // Keep the movie if its status matches any of the selected statuses
-            if (selectedStatuses.contains(movieStatus)) {
+            // Keep the movie if its watch state matches any of the selected states
+            if (selectedStates.contains(watchState)) {
                 filteredMovies.add(movie)
             }
         }

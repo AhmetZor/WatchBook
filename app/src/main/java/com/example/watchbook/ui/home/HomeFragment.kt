@@ -257,7 +257,7 @@ class HomeFragment : Fragment() {
         with(binding.tabLayout) {
             removeAllTabs()
             vm.categories.forEach { category ->
-                addTab(newTab().setText(category.displayName))
+                addTab(newTab().setText(category::class.simpleName))
             }
 
             val initialCategoryIndex = vm.categories.indexOfFirst { it == vm.selectedCategory.value }
@@ -737,7 +737,7 @@ class HomeFragment : Fragment() {
                 
                 // Scroll state saving handled per fragment/page
                 
-                Timber.d("ViewPager page changed to: ${category.displayName}, position: $position")
+                Timber.d("ViewPager page changed to: ${category::class.simpleName}, position: $position")
             }
         })
         

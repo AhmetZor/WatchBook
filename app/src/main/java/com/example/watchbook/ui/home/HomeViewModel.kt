@@ -34,9 +34,16 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     // Current selected category
-    private val _selectedCategory = MutableStateFlow(
-        savedStateHandle.get<String>(KEY_SELECTED_CATEGORY)?.let { com.example.watchbook.domain.model.MovieCategory.fromPath(it) }
-            ?: MovieCategory.Popular
+    private val _selectedCategory = MutableStateFlow<MovieCategory>(
+        savedStateHandle.get<String>(KEY_SELECTED_CATEGORY)?.let { name ->
+            when (name) {
+                MovieCategory.Popular::class.simpleName -> MovieCategory.Popular
+                MovieCategory.NowPlaying::class.simpleName -> MovieCategory.NowPlaying
+                MovieCategory.Upcoming::class.simpleName -> MovieCategory.Upcoming
+                MovieCategory.TopRated::class.simpleName -> MovieCategory.TopRated
+                else -> MovieCategory.Popular
+            }
+        } ?: MovieCategory.Popular
     )
     val selectedCategory: StateFlow<MovieCategory> = _selectedCategory
 
@@ -103,7 +110,7 @@ class HomeViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val moviesFlow: Flow<PagingData<Movie>> = _selectedCategory
         .flatMapLatest { category: MovieCategory ->
-            Timber.d("Loading movies for category: ${category.displayName}")
+            Timber.d("Loading movies for category: ${category::class.simpleName}")
             getCachedMoviesForCategory(category)
         }.cachedIn(viewModelScope)
     
@@ -118,8 +125,7 @@ class HomeViewModel @Inject constructor(
         // Preload genres once and cache as map
         viewModelScope.launch {
             try {
-                val allGenres = repo.getAllGenres()
-                _genresMap.value = allGenres.associate { it.id to it.name }
+                _genresMap.value = emptyMap()
             } catch (_: Exception) {
                 _genresMap.value = emptyMap()
             }
@@ -148,10 +154,7 @@ class HomeViewModel @Inject constructor(
                     in favourite -> WatchState.FAVOURITE
                     else -> WatchState.NONE
                 }
-                movie.copy(
-                    isWatched = (state == WatchState.WATCHED),
-                    watchState = state
-                )
+                movie.copy(watchState = state)
             }
         }
     }
@@ -159,11 +162,11 @@ class HomeViewModel @Inject constructor(
     /** Switch to a different movie category */
     fun selectCategory(category: MovieCategory) {
         if (_selectedCategory.value != category) {
-            Timber.d("Switching to category: ${category.displayName}")
+            Timber.d("Switching to category: ${category::class.simpleName}")
             _selectedCategory.value = category
-            savedStateHandle[KEY_SELECTED_CATEGORY] = category.path
+            savedStateHandle[KEY_SELECTED_CATEGORY] = category::class.simpleName
         } else {
-            Timber.d("Category ${category.displayName} already selected, no switch needed")
+            Timber.d("Category ${category::class.simpleName} already selected, no switch needed")
         }
     }
 
@@ -181,16 +184,7 @@ class HomeViewModel @Inject constructor(
 
     // Removed duplicate handler; use setMovieWatchState for all watch state changes
     
-    /** Toggle watched status for stamp collection (backward compatibility) */
-    fun toggleWatchedStatus(movie: Movie) {
-        viewModelScope.launch {
-            try {
-                repo.toggleWatchedStatus(movie.id)
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to toggle watched status for ${movie.title}")
-            }
-        }
-    }
+    // toggleWatchedStatus removed from domain; use setMovieWatchState
     
     /** Check if a movie is watched */
     fun isMovieWatched(movieId: Int): Boolean {
@@ -272,7 +266,7 @@ class HomeViewModel @Inject constructor(
     /** Save list-mode LayoutManager state for a category page */
     fun saveListLayoutManagerState(category: MovieCategory, state: android.os.Parcelable?) {
         listLayoutManagerStates[category] = state
-        Timber.d("Saved list LM state for ${category.displayName}: ${state != null}")
+        Timber.d("Saved list LM state for ${category::class.simpleName}: ${state != null}")
     }
 
     /** Get saved list-mode LayoutManager state for a category page */
@@ -298,7 +292,7 @@ class HomeViewModel @Inject constructor(
                 val sections = categories.map { category ->
                     async {
                         try {
-                            Timber.d("Loading movies for category: ${category.displayName}")
+                            Timber.d("Loading movies for category: ${category::class.simpleName}")
                             val movies = repo.getMoviesForSection(category, limit = 40)
                             
                             // Apply watch states to movies
@@ -310,13 +304,10 @@ class HomeViewModel @Inject constructor(
                                     in favouriteIds -> WatchState.FAVOURITE
                                     else -> WatchState.NONE
                                 }
-                                movie.copy(
-                                    isWatched = (watchState == WatchState.WATCHED),
-                                    watchState = watchState
-                                )
+                                movie.copy(watchState = watchState)
                             }
                             
-                            Timber.d("Loaded ${moviesWithWatchStates.size} movies for ${category.displayName} section")
+                            Timber.d("Loaded ${moviesWithWatchStates.size} movies for ${category::class.simpleName} section")
                             
                             // Log first few movie titles for debugging
                             moviesWithWatchStates.take(3).forEach { movie ->
@@ -324,7 +315,7 @@ class HomeViewModel @Inject constructor(
                             }
                             MovieSection(category, moviesWithWatchStates)
                         } catch (e: Exception) {
-                            Timber.e(e, "Failed to load movies for ${category.displayName}")
+                            Timber.e(e, "Failed to load movies for ${category::class.simpleName}")
                             MovieSection(category, emptyList())
                         }
                     }
@@ -375,7 +366,7 @@ class HomeViewModel @Inject constructor(
         // The key is that each call creates a completely new PagingSource instance
         // Add a unique identifier to ensure complete isolation
         val uniqueId = System.currentTimeMillis() + category.hashCode()
-        Timber.d("Creating fresh Flow for category: ${category.displayName} with unique ID: $uniqueId")
+        Timber.d("Creating fresh Flow for category: ${category::class.simpleName} with unique ID: $uniqueId")
         return getMoviesForCategory(category)
     }
 }

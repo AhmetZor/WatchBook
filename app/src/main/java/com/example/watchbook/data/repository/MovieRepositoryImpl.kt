@@ -15,6 +15,7 @@ import com.example.watchbook.domain.repository.MovieRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,23 +47,7 @@ class MovieRepositoryImpl @Inject constructor(
         ).flow
     }
 
-    // Enhanced Stamp Collection System Implementation
-    override suspend fun toggleWatchedStatus(movieId: Int): Boolean {
-        val currentState = movieStatusDao.getMovieWatchState(movieId)
-        
-        return when (currentState) {
-            WatchState.WATCHED -> {
-                // Remove from watched list
-                movieStatusDao.removeWatchedMovie(movieId)
-                false
-            }
-            else -> {
-                // Add to watched list
-                movieStatusDao.insertWatchedMovie(MovieStatusEntity(movieId, WatchState.WATCHED))
-                true
-            }
-        }
-    }
+    // Legacy toggle method removed from domain
 
     override suspend fun setMovieWatchState(movieId: Int, watchState: WatchState): Boolean {
         return try {
@@ -127,10 +112,7 @@ class MovieRepositoryImpl @Inject constructor(
                         // Get the actual current watch state from the database for this specific movie
                         val actualWatchState = movieStatusDao.getMovieWatchState(movie.id) ?: WatchState.NONE
                         Timber.d("Repository: Movie ${movie.title} (ID: ${movie.id}) - requested state: $watchState, actual state: $actualWatchState")
-                        movie.copy(
-                            isWatched = (actualWatchState == WatchState.WATCHED),
-                            watchState = actualWatchState
-                        )
+                        movie.copy(watchState = actualWatchState)
                     }
                     
                     Timber.d("Found ${moviesWithWatchState.size} movies with watch state $watchState from cached data")
@@ -167,24 +149,11 @@ class MovieRepositoryImpl @Inject constructor(
         return null
     }
 
-    override fun getWatchedMovies(): Flow<List<Movie>> {
-        // Delegate to the unified method to avoid code duplication
-        return getMoviesByWatchState(WatchState.WATCHED)
-    }
-
-    override fun getWatchedMoviesCount(): Flow<Int> {
-        // Delegate to the unified method to avoid code duplication
-        return getMoviesCountByWatchState(WatchState.WATCHED)
-    }
-    
-    override fun getWatchedMovieIds(): Flow<List<Int>> {
-        // Delegate to the unified method to avoid code duplication
-        return getMovieIdsByWatchState(WatchState.WATCHED)
-    }
+    // Legacy watched* methods removed from domain
     
     override suspend fun getMoviesForSection(category: MovieCategory, limit: Int): List<Movie> {
         try {
-            Timber.d("Loading movies for section ${category.displayName} with limit $limit")
+            Timber.d("Loading movies for section ${category::class.simpleName} with limit $limit")
             
             val allMovies = mutableListOf<Movie>()
             var currentPage = 1
@@ -203,15 +172,15 @@ class MovieRepositoryImpl @Inject constructor(
                 val pageMovies = response.results.map { movieDto -> movieDto.toDomain() }
                 allMovies.addAll(pageMovies)
                 
-                Timber.d("Loaded ${pageMovies.size} movies from page $currentPage for ${category.displayName}")
+                Timber.d("Loaded ${pageMovies.size} movies from page $currentPage for ${category::class.simpleName}")
                 currentPage++
             }
             
             val finalMovies = allMovies.take(limit)
-            Timber.d("Final result: ${finalMovies.size} movies for section ${category.displayName}")
+            Timber.d("Final result: ${finalMovies.size} movies for section ${category::class.simpleName}")
             return finalMovies
         } catch (e: Exception) {
-            Timber.e(e, "Failed to load movies for section ${category.displayName}")
+            Timber.e(e, "Failed to load movies for section ${category::class.simpleName}")
             return emptyList()
         }
     }
@@ -313,42 +282,9 @@ class MovieRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getAllGenres(): List<Genre> {
-        // 1) Try in-memory cache
-        // genresCache?.let { return it } // Removed genresCache
-
-        // 2) Try DB cache
-        // val dbGenres = try { genreDao.getAll() } catch (_: Exception) { emptyList() }
-        // if (dbGenres.isNotEmpty()) {
-        //     val domain = dbGenres.map { Genre(it.id, it.name) }
-        //     genresCache = domain
-        //     return domain
-        // }
-
-        // 3) Fallback to API and persist
-        return try {
-            val genresResponse = api.movieGenres()
-            val genres = genresResponse.toDomain()
-            // genresCache = genres // Removed genresCache
-            // persist
-            // try { genreDao.upsertAll(genres.map { GenreEntity(it.id, it.name) }) } catch (_: Exception) {}
-            genres
-        } catch (e: Exception) {
-            Timber.e(e, "❌ Failed to load genres from API")
-            emptyList()
+    override fun observeAllWatchStates(): Flow<Map<Int, WatchState>> {
+        return movieStatusDao.getAllWatchedMovies().map { list ->
+            list.associate { it.movieId to it.watchState }
         }
-    }
-
-    override suspend fun getGenresByIds(genreIds: List<Int>): List<Genre> {
-        if (genreIds.isEmpty()) {
-            Timber.d("🎭 getGenresByIds: Empty genre IDs provided")
-            return emptyList()
-        }
-        
-        Timber.d("🎭 getGenresByIds: Looking for genres with IDs: $genreIds")
-        val allGenres = getAllGenres()
-        val foundGenres = allGenres.filter { genre -> genreIds.contains(genre.id) }
-        Timber.d("🎭 getGenresByIds: Found ${foundGenres.size} matching genres: ${foundGenres.map { "${it.id}:${it.name}" }}")
-        return foundGenres
     }
 }

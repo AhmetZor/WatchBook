@@ -51,8 +51,7 @@ fun MovieDetailsDto.toDomain(isWatched: Boolean = false, watchState: WatchState 
         imdbId = imdbId,
         productionCompanies = productionCompanies.map { it.toProductionCompanyDomain() },
         isWatched = isWatched,
-        watchState = watchState,
-        originalLanguageCode = originalLanguage
+        watchState = watchState
     )
 }
 
