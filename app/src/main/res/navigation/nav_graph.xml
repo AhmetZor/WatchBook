@@ -83,6 +83,12 @@
         android:id="@+id/stampbookFragment"
         android:name="com.example.watchbook.ui.stampbook.StampbookFragment"
         android:label="Stampbook"
-        tools:layout="@layout/fragment_stampbook" />
+        tools:layout="@layout/fragment_stampbook" >
+        <action
+            android:id="@+id/action_stampbook_to_detail"
+            app:destination="@id/detailFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:popExitAnim="@anim/slide_out_right"/>
+    </fragment>
 
 </navigation>

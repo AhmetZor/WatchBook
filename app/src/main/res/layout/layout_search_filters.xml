@@ -16,7 +16,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Release Year"
+            android:text="@string/release_year"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -34,7 +34,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:hint="Min Year"
+                android:hint="@string/min_year"
                 style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -54,7 +54,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="8dp"
-                android:hint="Max Year"
+                android:hint="@string/max_year"
                 style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -75,7 +75,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Length (minutes)"
+            android:text="@string/length_minutes"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -93,7 +93,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:hint="Min Length"
+                android:hint="@string/min_length"
                 style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -113,7 +113,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="8dp"
-                android:hint="Max Length"
+                android:hint="@string/max_length"
                 style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -134,7 +134,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Stream at"
+            android:text="@string/stream_at"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -156,12 +156,12 @@
                 app:icon="@drawable/ic_add"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                android:contentDescription="Add Provider" />
+                android:contentDescription="@string/add_provider" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Add streaming services"
+                android:text="@string/add_streaming_services"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
 
@@ -181,7 +181,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Genres"
+            android:text="@string/genres"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -203,12 +203,12 @@
                 app:icon="@drawable/ic_add"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                android:contentDescription="Add Genre" />
+                android:contentDescription="@string/add_genre" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Add genres"
+                android:text="@string/add_genres"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
 
@@ -228,7 +228,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Countries"
+            android:text="@string/countries"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -250,12 +250,12 @@
                 app:icon="@drawable/ic_add"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                android:contentDescription="Add Country" />
+                android:contentDescription="@string/add_country" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Add countries"
+                android:text="@string/add_countries"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
 
@@ -275,7 +275,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Movie Status"
+            android:text="@string/movie_status"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -297,12 +297,12 @@
                 app:icon="@drawable/ic_add"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                android:contentDescription="Add Movie Status" />
+                android:contentDescription="@string/add_movie_status" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Add movie statuses"
+                android:text="@string/add_movie_statuses"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
 
@@ -316,17 +316,6 @@
             android:layout_marginTop="8dp"
             app:chipSpacing="8dp"
             app:singleSelection="false" />
-            
-        <!-- Movie Status Filter Description -->
-        <TextView
-            android:id="@+id/movieStatusDescription"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Showing all movies (no status filter)"
-            android:textSize="12sp"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textStyle="italic" />
 
         <!-- Action Buttons -->
         <LinearLayout
@@ -342,7 +331,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:text="Reset"
+                android:text="@string/reset"
                 android:textColor="?attr/colorError" />
 
             <com.google.android.material.button.MaterialButton
@@ -351,7 +340,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="8dp"
-                android:text="Apply" />
+                android:text="@string/apply" />
 
         </LinearLayout>
 

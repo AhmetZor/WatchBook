@@ -62,4 +62,24 @@
     <string name="watch_action_remove_watched">Delete from Watched</string>
     <string name="watch_action_remove_not_interested">Delete from Not Interested</string>
     <string name="watch_action_remove_favourite">Delete from Favourite</string>
+    <string name="release_year">Release Year</string>
+    <string name="min_year">Min Year</string>
+    <string name="max_year">Max Year</string>
+    <string name="length_minutes">Length (minutes)</string>
+    <string name="min_length">Min Length</string>
+    <string name="max_length">Max Length</string>
+    <string name="stream_at">Stream at</string>
+    <string name="add_provider">Add Provider</string>
+    <string name="add_streaming_services">Add streaming services</string>
+    <string name="genres">Genres</string>
+    <string name="add_genre">Add Genre</string>
+    <string name="add_genres">Add genres</string>
+    <string name="countries">Countries</string>
+    <string name="add_country">Add Country</string>
+    <string name="add_countries">Add countries</string>
+    <string name="movie_status">Movie Status</string>
+    <string name="add_movie_status">Add Movie Status</string>
+    <string name="add_movie_statuses">Add movie statuses</string>
+    <string name="reset">Reset</string>
+    <string name="apply">Apply</string>
 </resources>

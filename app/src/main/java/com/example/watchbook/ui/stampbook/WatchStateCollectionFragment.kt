@@ -7,8 +7,6 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
-import android.widget.Button
-import android.widget.LinearLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
@@ -19,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.databinding.FragmentWatchStateCollectionBinding
 import com.example.watchbook.ui.home.HomeViewModel
+import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -66,6 +65,14 @@ class WatchStateCollectionFragment : Fragment() {
         movieAdapter = StampGridAdapter(
             onMovieClick = { movie ->
                 Timber.d("Movie clicked: ${movie.title}")
+                try {
+                    // Open detail from WatchBook grid
+                    val bundle = android.os.Bundle().apply { putInt("movieId", movie.id) }
+                    // Navigate directly to destination to work from nested fragments as well
+                    findNavController().navigate(com.example.watchbook.R.id.detailFragment, bundle)
+                } catch (e: Exception) {
+                    Timber.e(e, "Navigation error from WatchStateCollectionFragment")
+                }
             },
             onWatchStateChanged = { movie, newWatchState ->
                 homeViewModel.setMovieWatchState(movie, newWatchState)
