@@ -7,8 +7,6 @@ import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.data.mapper.toDomain
 import com.example.watchbook.data.mapper.*
 import com.example.watchbook.data.remote.api.TmdbApiService
-import com.example.watchbook.data.remote.dto.SearchMovieDto
-import com.example.watchbook.data.remote.dto.DiscoverMovieDto
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.SearchQuery
 import kotlinx.coroutines.flow.first
@@ -109,7 +107,7 @@ class SearchMoviesPagingSource(
             withRuntimeGte = filters.lengthRange?.first,
             withRuntimeLte = filters.lengthRange?.last,
             withWatchProviders = filters.toTmdbWatchProvidersString(),
-            watchRegion = "US",
+            watchRegion = java.util.Locale.getDefault().country,
             withTextQuery = query.text // Experimental parameter
         )
         return response.results.map { dto ->
@@ -184,7 +182,7 @@ class SearchMoviesPagingSource(
             withRuntimeGte = filters.lengthRange?.first,
             withRuntimeLte = filters.lengthRange?.last,
             withWatchProviders = filters.toTmdbWatchProvidersString(),
-            watchRegion = "US"
+            watchRegion = java.util.Locale.getDefault().country
         )
         return response.results.map { dto ->
             val watchState = when (dto.id) {

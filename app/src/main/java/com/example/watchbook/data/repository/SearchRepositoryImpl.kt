@@ -8,6 +8,7 @@ import com.example.watchbook.data.remote.SearchMoviesPagingSource
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.SearchRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
@@ -21,6 +22,54 @@ class SearchRepositoryImpl @Inject constructor(
 ) : SearchRepository {
 
     override fun searchMovies(query: SearchQuery): Flow<PagingData<Movie>> {
+        // If user selected only watch-state filters (no text and no other filters),
+        // surface all locally stamped movies matching those states instead of
+        // intersecting with TMDB discover results.
+        val filters = query.filters
+        val onlyWatchStateFiltersSelected = !query.isTextSearch() &&
+                filters.selectedWatchStates.isNotEmpty() &&
+                filters.yearRange == null &&
+                filters.lengthRange == null &&
+                filters.streamingProviders.isEmpty() &&
+                filters.genres.isEmpty() &&
+                filters.countries.isEmpty() &&
+                filters.minRating == null &&
+                filters.maxRating == null
+
+        if (onlyWatchStateFiltersSelected) {
+            val flows = filters.selectedWatchStates.map { state -> movieStatusDao.getMovieIdsByWatchState(state) }
+            return combine(flows) { lists ->
+                // Flatten and deduplicate ids across multiple selected states
+                lists.flatMap { it }.toSet().toList()
+            }.map { ids ->
+                // Fallback: if above ids empty, return empty PagingData
+                if (ids.isEmpty()) {
+                    PagingData.from(emptyList())
+                } else {
+                    // Fetch domain movies using minimal details via API, as done in MovieRepositoryImpl
+                    // We cannot call private methods here, so fetch straightforwardly
+                    val fetched = ids.mapNotNull { id ->
+                        try {
+                            val details = api.movieDetails(id)
+                            val watchState = movieStatusDao.getMovieWatchState(id) ?: WatchState.NONE
+                            Movie(
+                                id = details.id,
+                                title = details.title,
+                                posterPath = details.posterPath,
+                                backdropPath = details.backdropPath,
+                                overview = details.overview,
+                                releaseDate = details.releaseDate,
+                                genreIds = details.genres.map { it.id },
+                                voteAverage = details.voteAverage,
+                                watchState = watchState
+                            )
+                        } catch (_: Exception) { null }
+                    }
+                    PagingData.from(fetched)
+                }
+            }
+        }
+
         return Pager(
             config = PagingConfig(
                 pageSize = 20,
@@ -76,7 +125,7 @@ class SearchRepositoryImpl @Inject constructor(
     private suspend fun performDiscoverySearchWithText(
         query: SearchQuery,
         page: Int,
-        watchedIds: Set<Int>
+        @Suppress("UNUSED_PARAMETER") watchedIds: Set<Int>
     ): SearchResult {
         val filters = query.filters
         val response = api.discoverMovies(
@@ -92,7 +141,7 @@ class SearchRepositoryImpl @Inject constructor(
             withRuntimeGte = filters.lengthRange?.first,
             withRuntimeLte = filters.lengthRange?.last,
             withWatchProviders = filters.toTmdbWatchProvidersString(),
-            watchRegion = "US",
+            watchRegion = java.util.Locale.getDefault().country,
             withTextQuery = query.text // Experimental parameter
         )
         return response.discoverToDomain()
@@ -101,7 +150,7 @@ class SearchRepositoryImpl @Inject constructor(
     private suspend fun performSearchDiscoverIntersection(
         query: SearchQuery,
         page: Int,
-        watchedIds: Set<Int>
+        @Suppress("UNUSED_PARAMETER") watchedIds: Set<Int>
     ): SearchResult {
         // Get relevant movie IDs from text search (multiple pages for better coverage)
         val relevantMovieIds = mutableSetOf<Int>()
@@ -142,7 +191,7 @@ class SearchRepositoryImpl @Inject constructor(
     private suspend fun performDiscoverySearch(
         query: SearchQuery,
         page: Int,
-        watchedIds: Set<Int>
+        @Suppress("UNUSED_PARAMETER") watchedIds: Set<Int>
     ): SearchResult {
         val filters = query.filters
         
@@ -159,7 +208,7 @@ class SearchRepositoryImpl @Inject constructor(
             withRuntimeGte = filters.lengthRange?.first,
             withRuntimeLte = filters.lengthRange?.last,
             withWatchProviders = filters.toTmdbWatchProvidersString(),
-            watchRegion = "US" // Could be made configurable
+            watchRegion = java.util.Locale.getDefault().country // Use user's region
         )
         return response.discoverToDomain()
     }

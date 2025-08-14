@@ -177,16 +177,132 @@ class MovieRepositoryImpl @Inject constructor(
             
             // TMDB returns 20 movies per page, so calculate how many pages we need
             while (allMovies.size < limit && currentPage <= 5) { // Max 5 pages to avoid excessive API calls
-                val response = when (category) {
-                    MovieCategory.Popular -> api.popularMovies(page = currentPage)
-                    MovieCategory.NowPlaying -> api.nowPlayingMovies(page = currentPage)
-                    MovieCategory.Upcoming -> api.upcomingMovies(page = currentPage)
-                    MovieCategory.TopRated -> api.topRatedMovies(page = currentPage)
+                val pageMovies: List<Movie> = when (category) {
+                    MovieCategory.Popular -> api.popularMovies(page = currentPage).results.map { it.toDomain() }
+                    MovieCategory.NowPlaying -> api.nowPlayingMovies(page = currentPage).results.map { it.toDomain() }
+                    MovieCategory.Upcoming -> api.upcomingMovies(page = currentPage).results.map { it.toDomain() }
+                    MovieCategory.TopRated -> api.topRatedMovies(page = currentPage).results.map { it.toDomain() }
+                    // Discover-backed categories
+                    MovieCategory.ComingSoon -> {
+                        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                        val today = fmt.format(java.util.Date())
+                        val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 60) }
+                        val plus60 = fmt.format(cal.time)
+                        api.discoverMovies(
+                            page = currentPage,
+                            sortBy = "popularity.desc",
+                            primaryReleaseDateGte = today,
+                            primaryReleaseDateLte = plus60
+                        ).results.map { it.toDomain() }
+                    }
+                    MovieCategory.CriticallyAcclaimed -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "vote_average.desc",
+                        voteAverageGte = 7.5f,
+                        voteCountGte = 1000
+                    ).results.map { it.toDomain() }
+                    MovieCategory.HiddenGems -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "vote_average.desc",
+                        voteAverageGte = 7.0f,
+                        voteCountLte = 500
+                    ).results.map { it.toDomain() }
+                    MovieCategory.FamilyNight -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withGenres = "10751,16",
+                        certificationCountry = java.util.Locale.getDefault().country,
+                        certificationLte = "PG"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.Thrillers -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withGenres = "53",
+                        voteAverageGte = 6.8f
+                    ).results.map { it.toDomain() }
+                    MovieCategory.RomComs -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withGenres = "10749,35"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.MindBendingSciFi -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withGenres = "878",
+                        withKeywords = "1589|4565"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.TrueStories -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withKeywords = "9672"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.ShortAndSweet -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withRuntimeLte = 100
+                    ).results.map { it.toDomain() }
+                    MovieCategory.EpicAdventures -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withRuntimeGte = 150
+                    ).results.map { it.toDomain() }
+                    MovieCategory.CultClassics -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        primaryReleaseDateLte = "2005-12-31",
+                        voteAverageGte = 7.0f,
+                        voteCountGte = 500
+                    ).results.map { it.toDomain() }
+                    MovieCategory.NinetiesFavorites -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        primaryReleaseDateGte = "1990-01-01",
+                        primaryReleaseDateLte = "1999-12-31"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.TwoThousandsTimeCapsule -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        primaryReleaseDateGte = "2000-01-01",
+                        primaryReleaseDateLte = "2009-12-31"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.DocumentarySpotlight -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withGenres = "99"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.KoreanSpotlight -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withOriginalLanguage = "ko",
+                        voteCountGte = 300
+                    ).results.map { it.toDomain() }
+                    MovieCategory.JapaneseAnime -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withGenres = "16",
+                        withOriginalLanguage = "ja"
+                    ).results.map { it.toDomain() }
+                    MovieCategory.BollywoodPicks -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withOriginalLanguage = "hi",
+                        voteCountGte = 300
+                    ).results.map { it.toDomain() }
+                    MovieCategory.AvailableOnYourServices -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "popularity.desc",
+                        withWatchProviders = null,
+                        watchRegion = java.util.Locale.getDefault().country
+                    ).results.map { it.toDomain() }
+                    MovieCategory.TopRatedInYourCountry -> api.discoverMovies(
+                        page = currentPage,
+                        sortBy = "vote_average.desc",
+                        voteCountGte = 500,
+                        region = java.util.Locale.getDefault().country
+                    ).results.map { it.toDomain() }
                 }
                 
-                if (response.results.isEmpty()) break // No more results
-                
-                val pageMovies = response.results.map { movieDto -> movieDto.toDomain() }
+                if (pageMovies.isEmpty()) break // No more results
                 allMovies.addAll(pageMovies)
                 
                 Timber.d("Loaded ${pageMovies.size} movies from page $currentPage for ${category::class.simpleName}")

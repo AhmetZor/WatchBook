@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import androidx.paging.map
 import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.domain.model.Movie
@@ -126,16 +125,13 @@ class HomeViewModel @Inject constructor(
     
     /** Get movies flow for a specific category (for ViewPager2) */
     fun getMoviesForCategory(category: MovieCategory): Flow<PagingData<Movie>> {
-        // Create a completely fresh Flow each time to ensure isolation
+        // Create a fresh Flow from Pager and derive watch state at transform time
         val paged = repo.pagedMovies(category)
-        // Use precise watch-state sets so we render the correct stamp in list view
-        return combine(
-            watchedMovieIds,
-            willWatchMovieIds,
-            notInterestedMovieIds,
-            favouriteMovieIds,
-            paged
-        ) { watched, willWatch, notInterested, favourite, paging ->
+        return paged.map { paging: PagingData<Movie> ->
+            val watched = watchedMovieIds.value
+            val willWatch = willWatchMovieIds.value
+            val notInterested = notInterestedMovieIds.value
+            val favourite = favouriteMovieIds.value
             paging.map { movie ->
                 val state = when (movie.id) {
                     in watched -> WatchState.WATCHED
@@ -310,21 +306,7 @@ class HomeViewModel @Inject constructor(
         return genreIds.mapNotNull { map[it] }.take(max).joinToString(" • ")
     }
     
-
-
-    /**
-     * Get movies for a category with caching so we don't recreate PagingSources on every return.
-     * This significantly improves scroll state restoration reliability.
-     */
-    private val cachedCategoryFlows: MutableMap<MovieCategory, Flow<PagingData<Movie>>> = mutableMapOf()
-
-    fun getCachedMoviesForCategory(category: MovieCategory): Flow<PagingData<Movie>> {
-        return cachedCategoryFlows.getOrPut(category) {
-            Timber.d("Creating cached Flow for category: ${category::class.simpleName}")
-            // Cache within VM scope so it survives fragment view recreation
-            getMoviesForCategory(category).cachedIn(viewModelScope)
-        }
-    }
+    
 }
 
 private const val KEY_SELECTED_CATEGORY = "selected_category"

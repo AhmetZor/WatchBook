@@ -299,7 +299,8 @@ class SearchFragment : Fragment() {
             viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 launch {
                     viewModel.searchResults.collectLatest { pagingData ->
-                        searchAdapter.submitData(pagingData)
+                        // Lifecycle-aware submission to avoid concurrent collectors
+                        searchAdapter.submitData(viewLifecycleOwner.lifecycle, pagingData)
                     }
                 }
                 launch {

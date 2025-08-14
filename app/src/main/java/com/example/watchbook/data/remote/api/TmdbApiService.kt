@@ -101,6 +101,8 @@ interface TmdbApiService {
         @Query("sort_by") sortBy: String = "popularity.desc",
         @Query("include_adult") includeAdult: Boolean = false,
         @Query("include_video") includeVideo: Boolean = false,
+        @Query("certification_country") certificationCountry: String? = null,
+        @Query("certification.lte") certificationLte: String? = null,
         @Query("with_genres") withGenres: String? = null,
         @Query("without_genres") withoutGenres: String? = null,
         @Query("with_companies") withCompanies: String? = null,

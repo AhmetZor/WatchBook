@@ -30,6 +30,25 @@
     <string name="category_label_now_playing">Now Playing</string>
     <string name="category_label_upcoming">Upcoming</string>
     <string name="category_label_top_rated">Top Rated</string>
+    <string name="category_label_coming_soon">Coming Soon</string>
+    <string name="category_label_critically_acclaimed">Critically Acclaimed</string>
+    <string name="category_label_hidden_gems">Hidden Gems</string>
+    <string name="category_label_family_night">Family Night</string>
+    <string name="category_label_thrillers">Thrillers</string>
+    <string name="category_label_romcoms">Rom-Coms</string>
+    <string name="category_label_mind_bending_sci_fi">Mind-Bending Sci-Fi</string>
+    <string name="category_label_true_stories">True Stories</string>
+    <string name="category_label_short_and_sweet">Short &amp; Sweet</string>
+    <string name="category_label_epic_adventures">Epic Adventures</string>
+    <string name="category_label_cult_classics">Cult Classics</string>
+    <string name="category_label_90s_favorites">90s Favorites</string>
+    <string name="category_label_2000s_time_capsule">2000s Time Capsule</string>
+    <string name="category_label_documentary_spotlight">Documentary Spotlight</string>
+    <string name="category_label_korean_spotlight">Korean Spotlight</string>
+    <string name="category_label_japanese_anime">Japanese Anime</string>
+    <string name="category_label_bollywood_picks">Bollywood Picks</string>
+    <string name="category_label_available_on_your_services">Available on Your Services</string>
+    <string name="category_label_top_rated_in_your_country">Top Rated in Your Country</string>
 
     <!-- Watch state labels -->
     <string name="watch_state_favourite">Favourite</string>

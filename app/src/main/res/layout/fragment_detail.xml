@@ -179,60 +179,58 @@
                     android:visibility="gone">
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/menuWillWatchButton"
-                        style="@style/Widget.MaterialComponents.Button"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="8dp"
-                        android:text="Will Watch"
-                        android:textStyle="bold"
-                        android:textColor="@android:color/black"
-                        android:textAllCaps="false"
-                        android:textSize="14sp"
-                        app:backgroundTint="@color/watch_state_will_watch"
-                        app:cornerRadius="8dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/menuWatchedButton"
-                        style="@style/Widget.MaterialComponents.Button"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="8dp"
-                        android:text="Watched"
-                        android:textStyle="bold"
-                        android:textColor="@android:color/white"
-                        android:textAllCaps="false"
-                        android:textSize="14sp"
-                        app:backgroundTint="@color/watch_state_watched"
-                        app:cornerRadius="8dp" />
-
-                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/menuNotInterestedButton"
                         style="@style/Widget.MaterialComponents.Button"
-                        android:layout_width="0dp"
+                        android:layout_width="100dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:text="Not Interested"
                         android:textStyle="bold"
                         android:textColor="@android:color/white"
                         android:textAllCaps="false"
-                        android:textSize="14sp"
+                        android:textSize="11sp"
                         app:backgroundTint="@color/watch_state_not_interested"
+                        app:cornerRadius="8dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/menuWatchedButton"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:text="Watched"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/white"
+                        android:textAllCaps="false"
+                        android:textSize="11sp"
+                        app:backgroundTint="@color/watch_state_watched"
+                        app:cornerRadius="8dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/menuWillWatchButton"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:text="Will Watch"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/black"
+                        android:textAllCaps="false"
+                        android:textSize="11sp"
+                        app:backgroundTint="@color/watch_state_will_watch"
                         app:cornerRadius="8dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/menuFavouriteButton"
                         style="@style/Widget.MaterialComponents.Button"
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:text="Favourite"
                         android:textStyle="bold"
                         android:textColor="@android:color/white"
                         android:textAllCaps="false"
-                        android:textSize="14sp"
+                        android:textSize="11sp"
                         app:backgroundTint="@color/watch_state_favourite"
                         app:cornerRadius="8dp" />
 

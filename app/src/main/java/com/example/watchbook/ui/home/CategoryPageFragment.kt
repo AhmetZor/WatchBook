@@ -8,6 +8,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
+import androidx.paging.cachedIn
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.watchbook.R
@@ -45,6 +46,25 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
             MovieCategory.NowPlaying::class.simpleName -> MovieCategory.NowPlaying
             MovieCategory.Upcoming::class.simpleName -> MovieCategory.Upcoming
             MovieCategory.TopRated::class.simpleName -> MovieCategory.TopRated
+            MovieCategory.ComingSoon::class.simpleName -> MovieCategory.ComingSoon
+            MovieCategory.CriticallyAcclaimed::class.simpleName -> MovieCategory.CriticallyAcclaimed
+            MovieCategory.HiddenGems::class.simpleName -> MovieCategory.HiddenGems
+            MovieCategory.FamilyNight::class.simpleName -> MovieCategory.FamilyNight
+            MovieCategory.Thrillers::class.simpleName -> MovieCategory.Thrillers
+            MovieCategory.RomComs::class.simpleName -> MovieCategory.RomComs
+            MovieCategory.MindBendingSciFi::class.simpleName -> MovieCategory.MindBendingSciFi
+            MovieCategory.TrueStories::class.simpleName -> MovieCategory.TrueStories
+            MovieCategory.ShortAndSweet::class.simpleName -> MovieCategory.ShortAndSweet
+            MovieCategory.EpicAdventures::class.simpleName -> MovieCategory.EpicAdventures
+            MovieCategory.CultClassics::class.simpleName -> MovieCategory.CultClassics
+            MovieCategory.NinetiesFavorites::class.simpleName -> MovieCategory.NinetiesFavorites
+            MovieCategory.TwoThousandsTimeCapsule::class.simpleName -> MovieCategory.TwoThousandsTimeCapsule
+            MovieCategory.DocumentarySpotlight::class.simpleName -> MovieCategory.DocumentarySpotlight
+            MovieCategory.KoreanSpotlight::class.simpleName -> MovieCategory.KoreanSpotlight
+            MovieCategory.JapaneseAnime::class.simpleName -> MovieCategory.JapaneseAnime
+            MovieCategory.BollywoodPicks::class.simpleName -> MovieCategory.BollywoodPicks
+            MovieCategory.AvailableOnYourServices::class.simpleName -> MovieCategory.AvailableOnYourServices
+            MovieCategory.TopRatedInYourCountry::class.simpleName -> MovieCategory.TopRatedInYourCountry
             else -> MovieCategory.Popular
         }
         Timber.d("Fragment created for category: ${category::class.simpleName}")
@@ -85,7 +105,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
 
         // Restore after first load via adapter load state
         viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 launch {
                     adapter.loadStateFlow.collectLatest { loadState ->
                         val isReady = loadState.refresh is androidx.paging.LoadState.NotLoading && adapter.itemCount > 0
@@ -140,14 +160,18 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
     private fun startDataCollection() {
         Timber.d("Starting data collection for category: ${category::class.simpleName}")
         viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 try {
-                    val moviesFlow = viewModel.getCachedMoviesForCategory(category)
+                    // Build a fresh stream for this fragment and cache it in the fragment's lifecycle
+                    val moviesFlow = viewModel
+                        .getMoviesForCategory(category)
+                        .cachedIn(viewLifecycleOwner.lifecycleScope)
                     Timber.d("Starting to collect from Flow for category: ${category::class.simpleName}")
                     moviesFlow.collectLatest { paging: androidx.paging.PagingData<Movie> ->
                         try {
                             Timber.d("Received paging data for category: ${category::class.simpleName}")
-                            adapter.submitData(paging)
+                            // Use lifecycle-aware submit to avoid double-collection of the same PagingData
+                            adapter.submitData(viewLifecycleOwner.lifecycle, paging)
                         } catch (e: Exception) {
                             Timber.e(e, "Error submitting data to adapter for category: ${category::class.simpleName}")
                         }

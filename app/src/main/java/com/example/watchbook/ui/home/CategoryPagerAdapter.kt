@@ -131,10 +131,11 @@ class CategoryPagerAdapter(
                 // Cancel existing collection for this holder
                 collectJob?.cancel()
                 collectJob = lifecycleOwner.lifecycleScope.launch {
-                    lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                    lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                         moviesFlow.collectLatest { pagingData ->
                          Timber.d("Loading movies for ${MovieCategoryUi.label(category)}")
-                            movieAdapter?.submitData(pagingData)
+                            // Use lifecycle-aware submit to prevent multiple active presenters on the same stream
+                            movieAdapter?.submitData(lifecycleOwner.lifecycle, pagingData)
                             // Restore scroll state after data is loaded
                             persistentScrollStates[position]?.let { scrollPosition ->
                                 binding.categoryRecyclerView.post {

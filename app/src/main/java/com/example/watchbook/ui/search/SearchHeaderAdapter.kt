@@ -46,7 +46,7 @@ class SearchHeaderAdapter(
     private var availableProvidersCount: Int = 0
     private var availableGenresCount: Int = 0
     private var availableCountriesCount: Int = Country.getPopularCountries().size
-    private var availableStatusesCount: Int = WatchState.entries.size
+    private var availableStatusesCount: Int = WatchState.entries.count { it != WatchState.NONE }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HeaderViewHolder {
         val binding = ItemSearchHeaderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
