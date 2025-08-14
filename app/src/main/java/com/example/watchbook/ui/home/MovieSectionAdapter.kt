@@ -28,11 +28,9 @@ class MovieSectionAdapter(
 ) : ListAdapter<MovieSection, MovieSectionAdapter.SectionViewHolder>(MovieSectionDiffCallback()) {
 
     private val horizontalAdapters = mutableListOf<HorizontalMovieAdapter>()
-    private val sectionToLayoutManager = mutableMapOf<MovieCategory, LinearLayoutManager>()
 
     /** Refresh all horizontal adapters when watched status changes */
     fun refreshAllHorizontalAdapters() {
-        timber.log.Timber.d("Refreshing ${horizontalAdapters.size} horizontal adapters for watched status change")
         horizontalAdapters.forEach { adapter ->
             adapter.notifyDataSetChanged()
         }
@@ -42,10 +40,7 @@ class MovieSectionAdapter(
     fun submitSections(newSections: List<MovieSection>) {
         horizontalAdapters.clear()
         submitList(newSections)
-        timber.log.Timber.d("MovieSectionAdapter: Received ${newSections.size} sections")
-        newSections.forEachIndexed { index, section ->
-            timber.log.Timber.d("Section $index: ${section.category::class.simpleName} with ${section.movies.size} movies")
-        }
+        // Debug logs reduced to avoid noise in production
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SectionViewHolder {
@@ -87,12 +82,13 @@ class MovieSectionAdapter(
         }
 
         fun bind(section: MovieSection) {
-            sectionTitle.text = section.category::class.simpleName
+            sectionTitle.text = itemView.context.getString(MovieCategoryUi.labelRes(section.category))
             // Submit the list, then restore scroll in the commit callback to avoid being overridden by layout/diff
             val lm = (moviesRecycler.layoutManager as LinearLayoutManager)
             movieAdapter.submitList(section.movies) {
                 // Retrieve saved scroll (position, offset) from parent tag provider set by HomeFragment
                 val tagKey = com.example.watchbook.R.id.tag_section_scroll_provider
+                @Suppress("UNCHECKED_CAST")
                 val provider = (itemView.parent as? RecyclerView)?.getTag(tagKey) as? (MovieCategory) -> Pair<Int, Int>
                 val (savedPos, savedOffset) = provider?.invoke(section.category) ?: (0 to 0)
                 if (savedPos != 0 || savedOffset != 0) {
@@ -133,13 +129,13 @@ class MovieSectionAdapter(
             
             // Make section title clickable to navigate to full list view
             sectionTitle.setOnClickListener {
-                timber.log.Timber.d("Section title clicked: ${section.category::class.simpleName}")
+                timber.log.Timber.d("Section title clicked: ${MovieCategoryUi.label(section.category)}")
                 onSectionTitleClick(section.category)
             }
             
-            timber.log.Timber.d("Binding section: ${section.category::class.simpleName} with ${section.movies.size} movies at position $categoryPosition (${if (isEven) "right" else "left"} aligned)")
+            timber.log.Timber.d("Binding section: ${MovieCategoryUi.label(section.category)} with ${section.movies.size} movies at position $categoryPosition (${if (isEven) "right" else "left"} aligned)")
             if (section.movies.isEmpty()) {
-                timber.log.Timber.w("Section ${section.category::class.simpleName} has no movies!")
+                timber.log.Timber.w("Section ${MovieCategoryUi.label(section.category)} has no movies!")
             }
         }
     }

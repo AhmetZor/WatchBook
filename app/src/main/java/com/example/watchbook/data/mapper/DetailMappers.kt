@@ -12,6 +12,8 @@ import com.example.watchbook.data.remote.dto.ReviewsResponseDto
 import com.example.watchbook.data.remote.dto.VideoDto
 import com.example.watchbook.data.remote.dto.VideosResponseDto
 import com.example.watchbook.data.remote.dto.ProductionCompanyDto
+import com.example.watchbook.data.remote.dto.CountryProvidersDto
+import com.example.watchbook.data.remote.dto.ProviderDto
 import com.example.watchbook.domain.model.AuthorDetails
 import com.example.watchbook.domain.model.Cast
 import com.example.watchbook.domain.model.Crew
@@ -24,6 +26,8 @@ import com.example.watchbook.domain.model.ProductionCompany
 import com.example.watchbook.domain.model.Review
 import com.example.watchbook.domain.model.Video
 import com.example.watchbook.domain.model.WatchState
+import com.example.watchbook.domain.model.WatchProvider
+import com.example.watchbook.domain.model.WatchProviders
 import com.example.watchbook.data.remote.dto.CrewDto
 
 // MovieDetails Mapping
@@ -71,7 +75,24 @@ fun ProductionCompanyDto.toProductionCompanyDomain(): ProductionCompany {
     )
 }
 
-// Note: Watch provider DTOs are mapped ad-hoc in the repository to avoid DTO duplication/ambiguity
+// Watch Providers Mapping (detail screen specific)
+fun ProviderDto.toWatchProvider(): WatchProvider {
+    return WatchProvider(
+        id = providerId,
+        name = providerName,
+        logoPath = logoPath,
+        displayPriority = displayPriority
+    )
+}
+
+fun CountryProvidersDto.toWatchProviders(): WatchProviders {
+    return WatchProviders(
+        link = link,
+        flatrate = (flatrate ?: emptyList()).map { it.toWatchProvider() }.sortedBy { it.displayPriority },
+        rent = (rent ?: emptyList()).map { it.toWatchProvider() }.sortedBy { it.displayPriority },
+        buy = (buy ?: emptyList()).map { it.toWatchProvider() }.sortedBy { it.displayPriority }
+    )
+}
 
 // Video Mapping
 fun VideosResponseDto.toDomain(): List<Video> {

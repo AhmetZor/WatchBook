@@ -10,8 +10,8 @@ import com.example.watchbook.domain.model.WatchState
 import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.domain.repository.MovieRepository
+import com.example.watchbook.domain.repository.GenresRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,6 +29,7 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repo: MovieRepository,
+    private val genresRepository: GenresRepository,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -94,7 +94,6 @@ class HomeViewModel @Inject constructor(
     
     // Cached genres map for quick resolution in UI layer
     private val _genresMap = MutableStateFlow<Map<Int, String>>(emptyMap())
-    val genresMap: StateFlow<Map<Int, String>> = _genresMap
     
     // Grid scroll position memory for back navigation
     private var savedGridScrollPosition: Int = 0
@@ -103,30 +102,21 @@ class HomeViewModel @Inject constructor(
     private val sectionHorizontalScroll: MutableMap<MovieCategory, Pair<Int, Int>> = mutableMapOf()
     // Per-category list LayoutManager state for list mode
     private val listLayoutManagerStates: MutableMap<MovieCategory, android.os.Parcelable?> = mutableMapOf()
+    private val listFirstVisiblePositions: MutableMap<MovieCategory, Int> = mutableMapOf()
 
-
-
-    /** Movies flow that changes based on selected category - simple and clean like SearchViewModel */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val moviesFlow: Flow<PagingData<Movie>> = _selectedCategory
-        .flatMapLatest { category: MovieCategory ->
-            Timber.d("Loading movies for category: ${category::class.simpleName}")
-            getCachedMoviesForCategory(category)
-        }.cachedIn(viewModelScope)
-    
-
-    
     init {
         // Load sections once for grid view
         loadMovieSections()
         
         // Watch-state IDs are now observed reactively; no one-time initialization needed
         
-        // Preload genres once and cache as map
+        // Preload genres once and cache as map for UI resolution
         viewModelScope.launch {
             try {
-                _genresMap.value = emptyMap()
-            } catch (_: Exception) {
+                val genres = genresRepository.getAllGenres()
+                _genresMap.value = genres.associate { it.id to it.name }
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to preload genres; genres text will be empty")
                 _genresMap.value = emptyMap()
             }
         }
@@ -181,31 +171,6 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
-
-    // Removed duplicate handler; use setMovieWatchState for all watch state changes
-    
-    // toggleWatchedStatus removed from domain; use setMovieWatchState
-    
-    /** Check if a movie is watched */
-    fun isMovieWatched(movieId: Int): Boolean {
-        return watchedMovieIds.value.contains(movieId)
-    }
-
-    /** Get the current watch state for a movie id using the in-memory sets */
-    fun getCurrentWatchState(movieId: Int): WatchState {
-        return when {
-            watchedMovieIds.value.contains(movieId) -> WatchState.WATCHED
-            willWatchMovieIds.value.contains(movieId) -> WatchState.WILL_WATCH
-            notInterestedMovieIds.value.contains(movieId) -> WatchState.NOT_INTERESTED
-            favouriteMovieIds.value.contains(movieId) -> WatchState.FAVOURITE
-            else -> WatchState.NONE
-        }
-    }
-    
-    /** Get watch state for a movie */
-    suspend fun getMovieWatchState(movieId: Int): WatchState {
-        return repo.getMovieWatchState(movieId)
-    }
     
     /** Get movies by watch state */
     fun getMoviesByWatchState(watchState: WatchState): Flow<List<Movie>> {
@@ -239,12 +204,6 @@ class HomeViewModel @Inject constructor(
     fun getSavedGridScrollPosition(): Pair<Int, Int> {
         return Pair(savedGridScrollPosition, savedGridScrollOffset)
     }
-    
-    /** Clear saved scroll position (optional, for cleanup) */
-    fun clearSavedScrollPosition() {
-        savedGridScrollPosition = 0
-        savedGridScrollOffset = 0
-    }
 
     /** Save/restore NestedScrollView scroll Y for sections screen */
     fun saveGridScrollY(scrollY: Int) {
@@ -272,6 +231,13 @@ class HomeViewModel @Inject constructor(
     /** Get saved list-mode LayoutManager state for a category page */
     fun getSavedListLayoutManagerState(category: MovieCategory): android.os.Parcelable? =
         listLayoutManagerStates[category]
+
+    fun saveListFirstVisiblePosition(category: MovieCategory, position: Int) {
+        listFirstVisiblePositions[category] = position
+    }
+
+    fun getSavedListFirstVisiblePosition(category: MovieCategory): Int? =
+        listFirstVisiblePositions[category]
 
     
     /** Load movie sections for grid view */
@@ -331,23 +297,10 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Load watched movies from database */
-    private fun loadWatchedMovies() {
-        viewModelScope.launch {
-            try {
-                Timber.d("Loading watched movies from database")
-                
-                // Load all watch states
-                val watchedCount = repo.getMoviesCountByWatchState(WatchState.WATCHED).first()
-                val willWatchCount = repo.getMoviesCountByWatchState(WatchState.WILL_WATCH).first()
-                val notInterestedCount = repo.getMoviesCountByWatchState(WatchState.NOT_INTERESTED).first()
-                val favouriteCount = repo.getMoviesCountByWatchState(WatchState.FAVOURITE).first()
-                
-                Timber.d("Loaded watch state counts - Watched: $watchedCount, Will Watch: $willWatchCount, Not Interested: $notInterestedCount")
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to load watched movies")
-            }
-        }
+    /** Public refresh trigger for Home to reload sections on connectivity regain */
+    fun refreshSections() {
+        Timber.d("Manual refresh of movie sections requested")
+        loadMovieSections()
     }
 
     /** Resolve genres to text for adapters */
@@ -359,15 +312,18 @@ class HomeViewModel @Inject constructor(
     
 
 
-    /** Get movies for a category - always create a fresh Flow to prevent collection conflicts */
+    /**
+     * Get movies for a category with caching so we don't recreate PagingSources on every return.
+     * This significantly improves scroll state restoration reliability.
+     */
+    private val cachedCategoryFlows: MutableMap<MovieCategory, Flow<PagingData<Movie>>> = mutableMapOf()
+
     fun getCachedMoviesForCategory(category: MovieCategory): Flow<PagingData<Movie>> {
-        // Always create a fresh Flow to prevent "collect twice" errors
-        // This ensures each fragment gets its own isolated Flow
-        // The key is that each call creates a completely new PagingSource instance
-        // Add a unique identifier to ensure complete isolation
-        val uniqueId = System.currentTimeMillis() + category.hashCode()
-        Timber.d("Creating fresh Flow for category: ${category::class.simpleName} with unique ID: $uniqueId")
-        return getMoviesForCategory(category)
+        return cachedCategoryFlows.getOrPut(category) {
+            Timber.d("Creating cached Flow for category: ${category::class.simpleName}")
+            // Cache within VM scope so it survives fragment view recreation
+            getMoviesForCategory(category).cachedIn(viewModelScope)
+        }
     }
 }
 

@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AnimationUtils
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -30,6 +29,8 @@ import androidx.core.view.doOnLayout
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import com.example.watchbook.ui.components.FullScreenMovieCardManager
+import com.example.watchbook.utils.NetworkMonitor
+import com.google.android.material.snackbar.Snackbar
 
 @AndroidEntryPoint
 class HomeFragment : Fragment() {
@@ -46,13 +47,13 @@ class HomeFragment : Fragment() {
     private lateinit var featuredAdapter: FeaturedMovieAdapter
     private lateinit var categoryPagerAdapter: CategoryPagerFragmentAdapter
     private lateinit var fullScreenManager: FullScreenMovieCardManager
+    @javax.inject.Inject lateinit var networkMonitor: NetworkMonitor
+    private var wasOffline = false
+    private var offlineSnackbar: Snackbar? = null
     
     // FAB menu state
     private var isFabMenuOpen = false
-    
-    // Scroll state preservation no longer used with fragment-based pager
-    private var savedScrollStates: Map<Int, Int> = emptyMap()
-    
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -77,8 +78,8 @@ class HomeFragment : Fragment() {
         binding.root.post { applyListTopInsetForListMode() }
 
         // Configure shared toolbar: title and navigation as menu
-        (requireActivity() as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.apply {
-            title = "Explore"
+            (requireActivity() as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.apply {
+            title = getString(R.string.title_explore)
             setDisplayHomeAsUpEnabled(false)
         }
         val toolbar = (requireActivity() as MainActivity).getToolbar()
@@ -86,6 +87,31 @@ class HomeFragment : Fragment() {
         toolbar.setNavigationOnClickListener { toggleFabMenu() }
         setupBackNavigation()
         observeData()
+
+        // Observe connectivity and show feedback + refresh on regain
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                launch {
+                    networkMonitor.isOnline.collectLatest { online ->
+                        if (!online) {
+                            if (!wasOffline) {
+                                wasOffline = true
+                                offlineSnackbar = Snackbar
+                                    .make(binding.root, getString(R.string.no_internet), Snackbar.LENGTH_INDEFINITE)
+                                    .setAction(R.string.retry) { vm.refreshSections() }
+                                offlineSnackbar?.show()
+                            }
+                        } else if (wasOffline) {
+                            wasOffline = false
+                            offlineSnackbar?.dismiss()
+                            offlineSnackbar = null
+                            Snackbar.make(binding.root, getString(R.string.back_online), Snackbar.LENGTH_SHORT).show()
+                            vm.refreshSections()
+                        }
+                    }
+                }
+            }
+        }
         
         Timber.d("Initial view mode will be set by observer: ${if (vm.isGridView.value) "Sections" else "List"}")
 
@@ -119,6 +145,8 @@ class HomeFragment : Fragment() {
         if (this::fullScreenManager.isInitialized) {
             fullScreenManager.destroy()
         }
+        offlineSnackbar?.dismiss()
+        offlineSnackbar = null
         
         // Ensure any ongoing FAB menu animations are cancelled to avoid callbacks after view is destroyed
         _binding?.fabMenuSettings?.animate()?.cancel()
@@ -152,8 +180,8 @@ class HomeFragment : Fragment() {
             saveCurrentGridScrollPosition()
             saveCurrentScrollY()
             Timber.d("Navigating to detail for movie: ${movie.title} (ID: ${movie.id})")
-            val action = HomeFragmentDirections.actionHomeToDetail(movie.id)
-            findNavController().navigate(action)
+            val bundle = Bundle().apply { putInt("movieId", movie.id) }
+            findNavController().navigate(R.id.action_home_to_detail, bundle)
         }
 
         // Legacy toggle handlers removed; we now use explicit watch states
@@ -248,7 +276,7 @@ class HomeFragment : Fragment() {
         // Provide per-section scroll save/restore hooks via tags
         sectionsBinding.sectionsRecycler.setTag(
             R.id.tag_section_scroll_provider,
-            { category: com.example.watchbook.domain.model.MovieCategory -> vm.getSectionHorizontalScroll(category) }
+            { category: MovieCategory -> vm.getSectionHorizontalScroll(category) }
         )
         // Removed legacy list adapter hookup to avoid hidden unused work
     }
@@ -257,7 +285,7 @@ class HomeFragment : Fragment() {
         with(binding.tabLayout) {
             removeAllTabs()
             vm.categories.forEach { category ->
-                addTab(newTab().setText(category::class.simpleName))
+                addTab(newTab().setText(getString(MovieCategoryUi.labelRes(category))))
             }
 
             val initialCategoryIndex = vm.categories.indexOfFirst { it == vm.selectedCategory.value }
@@ -445,7 +473,7 @@ class HomeFragment : Fragment() {
         val outerRv = sectionsBinding.sectionsRecycler
         for (i in 0 until outerRv.childCount) {
             val child = outerRv.getChildAt(i) ?: continue
-            val innerRv = child.findViewById<androidx.recyclerview.widget.RecyclerView>(com.example.watchbook.R.id.moviesRecycler)
+            val innerRv = child.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.moviesRecycler)
             val lm = innerRv?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: continue
             val firstPos = lm.findFirstVisibleItemPosition()
             val firstView = lm.findViewByPosition(firstPos)
@@ -474,13 +502,14 @@ class HomeFragment : Fragment() {
     private fun restoreVisibleSectionsHorizontalScroll() {
         val outerRv = sectionsBinding.sectionsRecycler
         val tagKey = R.id.tag_section_scroll_provider
+        @Suppress("UNCHECKED_CAST")
         val provider = outerRv.getTag(tagKey) as? (MovieCategory) -> Pair<Int, Int>
         for (i in 0 until outerRv.childCount) {
             val child = outerRv.getChildAt(i) ?: continue
             val adapterPos = outerRv.getChildAdapterPosition(child)
             if (adapterPos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) continue
             val section = sectionsAdapter.currentList.getOrNull(adapterPos) ?: continue
-            val innerRv = child.findViewById<androidx.recyclerview.widget.RecyclerView>(com.example.watchbook.R.id.moviesRecycler)
+            val innerRv = child.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.moviesRecycler)
             val lm = innerRv?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: continue
             val (savedPos, savedOffset) = provider?.invoke(section.category) ?: (0 to 0)
             if (savedPos != 0 || savedOffset != 0) {
@@ -726,13 +755,14 @@ class HomeFragment : Fragment() {
         binding.categoriesViewPager.offscreenPageLimit = 1
         
         // Add page change callback to sync with tabs
-        binding.categoriesViewPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+        binding.categoriesViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
                 val category = vm.categories[position]
                 vm.selectCategory(category)
                 
-                // Update tab selection
+                // Update tab selection and ensure label is correct
+                binding.tabLayout.getTabAt(position)?.text = getString(MovieCategoryUi.labelRes(category))
                 binding.tabLayout.selectTab(binding.tabLayout.getTabAt(position))
                 
                 // Scroll state saving handled per fragment/page

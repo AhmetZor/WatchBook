@@ -25,8 +25,6 @@ import timber.log.Timber
 class CategoryPagerAdapter(
     private val categories: List<MovieCategory>,
     private val movieClickHandler: (Movie) -> Unit,
-    private val toggleWatchedHandler: (Movie) -> Unit,
-    private val isWatchedChecker: (Int) -> Boolean,
     private val lifecycleOwner: LifecycleOwner
 ) : RecyclerView.Adapter<CategoryPagerAdapter.CategoryPageViewHolder>() {
 
@@ -37,10 +35,6 @@ class CategoryPagerAdapter(
     
     // Store scroll states persistently (survives view holder recycling)
     private val persistentScrollStates = mutableMapOf<Int, Int>()
-    
-    fun setMoviesFlowProvider(provider: (MovieCategory) -> Flow<PagingData<Movie>>) {
-        moviesFlowProvider = provider
-    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CategoryPageViewHolder {
         val binding = PageCategoryBinding.inflate(
@@ -71,7 +65,7 @@ class CategoryPagerAdapter(
         try {
             val field = holder.javaClass.getDeclaredField("collectJob")
             field.isAccessible = true
-            (field.get(holder) as? kotlinx.coroutines.Job)?.cancel()
+            (field.get(holder) as? Job)?.cancel()
         } catch (_: Exception) { }
     }
 
@@ -112,7 +106,7 @@ class CategoryPagerAdapter(
 
         fun bind(category: MovieCategory, position: Int) {
             if (currentCategory == category && movieAdapter != null) {
-                Timber.d("Category ${category::class.simpleName} already bound, restoring scroll state")
+                Timber.d("Category ${MovieCategoryUi.label(category)} already bound, restoring scroll state")
                 // Restore scroll state if we have it
                 persistentScrollStates[position]?.let { scrollPosition ->
                     restoreScrollState(scrollPosition)
@@ -121,7 +115,7 @@ class CategoryPagerAdapter(
             }
             
             currentCategory = category
-            Timber.d("Binding category page: ${category::class.simpleName}")
+            Timber.d("Binding category page: ${MovieCategoryUi.label(category)}")
 
             // Create adapter for this category if needed
             if (movieAdapter == null) {
@@ -129,7 +123,7 @@ class CategoryPagerAdapter(
                     movieClickHandler
                 )
                 binding.categoryRecyclerView.adapter = movieAdapter
-                Timber.d("Created new MovieListAdapter for ${category::class.simpleName}")
+                Timber.d("Created new MovieListAdapter for ${MovieCategoryUi.label(category)}")
             }
 
             // Load movies for this category
@@ -139,23 +133,19 @@ class CategoryPagerAdapter(
                 collectJob = lifecycleOwner.lifecycleScope.launch {
                     lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                         moviesFlow.collectLatest { pagingData ->
-                         Timber.d("Loading movies for ${category::class.simpleName}")
+                         Timber.d("Loading movies for ${MovieCategoryUi.label(category)}")
                             movieAdapter?.submitData(pagingData)
                             // Restore scroll state after data is loaded
                             persistentScrollStates[position]?.let { scrollPosition ->
                                 binding.categoryRecyclerView.post {
-                                    restoreScrollState(scrollPosition)
-                                     Timber.d("Auto-restored scroll position $scrollPosition for ${category::class.simpleName}")
+                                     restoreScrollState(scrollPosition)
+                                     Timber.d("Auto-restored scroll position $scrollPosition for ${MovieCategoryUi.label(category)}")
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-        
-        fun refreshWatchedStates() {
-            movieAdapter?.notifyDataSetChanged()
         }
         
         fun saveScrollState(): Int {
@@ -177,45 +167,4 @@ class CategoryPagerAdapter(
             }
         }
     }
-    
-    /**
-     * Refresh watched states for all visible pages
-     */
-    fun refreshAllPages() {
-        // This will be called when watched states change
-        notifyDataSetChanged()
-    }
-    
-    /**
-     * Save scroll states for all active view holders and persistent storage
-     */
-    fun saveScrollStates(): Map<Int, Int> {
-        // Save from active view holders
-        viewHolders.forEach { (position, holder) ->
-            persistentScrollStates[position] = holder.saveScrollState()
-        }
-        
-        Timber.d("Saved ${persistentScrollStates.size} scroll states: $persistentScrollStates")
-        return persistentScrollStates.toMap()
-    }
-    
-    /**
-     * Restore scroll states for specific positions (updates persistent storage)
-     */
-    fun restoreScrollStates(scrollStates: Map<Int, Int>) {
-        // Update persistent storage
-        persistentScrollStates.putAll(scrollStates)
-        
-        // Apply to any currently active view holders
-        scrollStates.forEach { (position, scrollPosition) ->
-            viewHolders[position]?.restoreScrollState(scrollPosition)
-        }
-        
-        Timber.d("Restored ${scrollStates.size} scroll states: $scrollStates")
-    }
-    
-    /**
-     * Get current persistent scroll states (for fragment lifecycle)
-     */
-    fun getPersistentScrollStates(): Map<Int, Int> = persistentScrollStates.toMap()
 }

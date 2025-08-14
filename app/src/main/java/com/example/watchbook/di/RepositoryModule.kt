@@ -1,8 +1,10 @@
 package com.example.watchbook.di
 
 import com.example.watchbook.data.repository.MovieRepositoryImpl
+import com.example.watchbook.data.repository.GenresRepositoryImpl
 import com.example.watchbook.data.repository.SearchRepositoryImpl
 import com.example.watchbook.domain.repository.MovieRepository
+import com.example.watchbook.domain.repository.GenresRepository
 import com.example.watchbook.domain.repository.SearchRepository
 import dagger.Binds
 import dagger.Module
@@ -25,4 +27,10 @@ abstract class RepositoryModule {
     abstract fun bindSearchRepository(
         impl: SearchRepositoryImpl
     ): SearchRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindGenresRepository(
+        impl: GenresRepositoryImpl
+    ): GenresRepository
 }

@@ -2,8 +2,64 @@
     <string name="app_name">WatchBook</string>
     <string name="read_full_review">Read full review</string>
     <string name="read_less">Show less</string>
+    <string name="read_more">Read more</string>
     <string name="poster">Poster</string>
     <string name="retry">Retry</string>
+    <string name="no_internet">No internet connection</string>
+    <string name="back_online">Back online</string>
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
+
+    <!-- Common UI text -->
+    <string name="text_unknown">Unknown</string>
+    <string name="text_no_overview">No overview available</string>
+    <string name="text_unknown_error">Unknown error occurred</string>
+    <string name="text_apply">Apply</string>
+    <string name="text_cancel">Cancel</string>
+    <string name="text_no_results">No results</string>
+    <string name="title_start_search">Start your search</string>
+    <string name="text_try_adjust_filters">Try a different query or adjust your filters</string>
+    <string name="text_type_to_search">Type in the search bar to find movies</string>
+
+    <!-- Toolbar titles -->
+    <string name="title_explore">Explore</string>
+    <string name="title_search">Search</string>
+
+    <!-- Movie categories (display) -->
+    <string name="category_label_popular">Popular</string>
+    <string name="category_label_now_playing">Now Playing</string>
+    <string name="category_label_upcoming">Upcoming</string>
+    <string name="category_label_top_rated">Top Rated</string>
+
+    <!-- Watch state labels -->
+    <string name="watch_state_favourite">Favourite</string>
+    <string name="watch_state_watched">Watched</string>
+    <string name="watch_state_will_watch">Will Watch</string>
+    <string name="watch_state_not_interested">Not Interested</string>
+    <string name="watch_state_none">Not Marked</string>
+
+    <!-- Filters / dialogs -->
+    <string name="dialog_select_genres">Select Genres</string>
+    <string name="dialog_select_streaming_services">Select Streaming Services</string>
+    <string name="dialog_select_countries">Select Countries</string>
+    <string name="dialog_select_movie_statuses">Select Movie Statuses</string>
+
+    <!-- Status description patterns -->
+    <string name="desc_status_all">Showing all movies (no status filter)</string>
+    <string name="desc_status_single">Showing only %1$s movies</string>
+    <string name="desc_status_pair">Showing %1$s and %2$s movies</string>
+    <string name="desc_status_many">Showing %1$d specific movie statuses</string>
+
+    <!-- Detail tabs -->
+    <string name="tab_related">Related</string>
+    <string name="tab_credits">Credits</string>
+    <string name="tab_reviews">Reviews</string>
+    <string name="tab_reviews_count">Reviews (%1$d)</string>
+
+    <!-- Watch state actions -->
+    <string name="watch_action_add_to_list">Add to list</string>
+    <string name="watch_action_remove_will_watch">Delete from Will Watch</string>
+    <string name="watch_action_remove_watched">Delete from Watched</string>
+    <string name="watch_action_remove_not_interested">Delete from Not Interested</string>
+    <string name="watch_action_remove_favourite">Delete from Favourite</string>
 </resources>

@@ -12,10 +12,13 @@ import com.example.watchbook.data.remote.HomeMoviesPagingSource
 import com.example.watchbook.data.remote.api.TmdbApiService
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.MovieRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.coroutineScope
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,9 +31,9 @@ class MovieRepositoryImpl @Inject constructor(
 
     // Refresh trigger for watch state collections
     private val _refreshTrigger = MutableStateFlow(0L)
-    
-    // Cache for movie sections to avoid repeated API calls
-    private val movieSectionCache = mutableMapOf<MovieCategory, List<Movie>>()
+
+    // Simple in-memory cache of minimal Movie by id to speed up WatchBook retrievals
+    private val movieCacheById = mutableMapOf<Int, Movie>()
 
     override fun pagedMovies(category: MovieCategory): Flow<PagingData<Movie>> {
         // Create a fresh Pager instance each time to ensure complete isolation
@@ -89,40 +92,54 @@ class MovieRepositoryImpl @Inject constructor(
             movieStatusDao.getMovieIdsByWatchState(watchState),
             _refreshTrigger
         ) { movieIds, _ ->
-            Timber.d("getMoviesByWatchState: Found ${movieIds.size} movies with state $watchState (refresh triggered)")
-            if (movieIds.isEmpty()) {
-                emptyList()
-            } else {
+            if (movieIds.isEmpty()) return@combine emptyList()
+
+            // Fetch only missing movies by ID using details endpoint; reuse cache for known ones
+            val missingIds = movieIds.filterNot { movieCacheById.containsKey(it) }
+            if (missingIds.isNotEmpty()) {
                 try {
-                    // Try to get movies from popular movies first (most likely to have the watched movies)
-                    val popularMovies = getMoviesForSection(MovieCategory.Popular, 100)
-                    val nowPlayingMovies = getMoviesForSection(MovieCategory.NowPlaying, 100)
-                    val topRatedMovies = getMoviesForSection(MovieCategory.TopRated, 100)
-                    
-                    // Combine all movies and filter by the requested watch state
-                    val allMovies = popularMovies + nowPlayingMovies + topRatedMovies
-                    
-                    // Use distinctBy to remove duplicates based on movie ID
-                    val uniqueMovies = allMovies.distinctBy { it.id }
-                    Timber.d("Combined ${allMovies.size} movies, found ${uniqueMovies.size} unique movies")
-                    
-                    val moviesWithWatchState = uniqueMovies.filter { movie ->
-                        movieIds.contains(movie.id)
-                    }.map { movie ->
-                        // Get the actual current watch state from the database for this specific movie
-                        val actualWatchState = movieStatusDao.getMovieWatchState(movie.id) ?: WatchState.NONE
-                        Timber.d("Repository: Movie ${movie.title} (ID: ${movie.id}) - requested state: $watchState, actual state: $actualWatchState")
-                        movie.copy(watchState = actualWatchState)
-                    }
-                    
-                    Timber.d("Found ${moviesWithWatchState.size} movies with watch state $watchState from cached data")
-                    moviesWithWatchState
+                    val fetched = fetchMinimalMoviesByIds(missingIds)
+                    fetched.forEach { movie -> movieCacheById[movie.id] = movie }
                 } catch (e: Exception) {
-                    Timber.e(e, "Failed to fetch movies for watch state $watchState")
-                    emptyList()
+                    Timber.w(e, "Failed to fetch some movies for WatchBook state $watchState")
                 }
             }
+            // Build the list in the order of IDs; stamp with current state without extra DB hits
+            movieIds.mapNotNull { id ->
+                movieCacheById[id]?.copy(watchState = watchState)
+            }
         }
+    }
+
+    private suspend fun fetchMinimalMoviesByIds(ids: List<Int>): List<Movie> = coroutineScope {
+        // Limit concurrency by chunking to avoid hammering the API
+        val chunkSize = 6
+        val results = mutableListOf<Movie>()
+        ids.chunked(chunkSize).forEach { chunk ->
+            val deferred = chunk.map { movieId ->
+                async {
+                    try {
+                        val details = api.movieDetails(movieId)
+                        // Map details to minimal Movie used by grids/lists
+                        Movie(
+                            id = details.id,
+                            title = details.title,
+                            posterPath = details.posterPath,
+                            backdropPath = details.backdropPath,
+                            overview = details.overview,
+                            releaseDate = details.releaseDate,
+                            genreIds = details.genres.map { it.id },
+                            voteAverage = details.voteAverage,
+                            watchState = WatchState.NONE
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+            results += deferred.awaitAll().filterNotNull()
+        }
+        results
     }
 
     override fun getMoviesCountByWatchState(watchState: WatchState): Flow<Int> {
@@ -196,35 +213,7 @@ class MovieRepositoryImpl @Inject constructor(
             val providersResponse = try { api.movieWatchProviders(movieId) } catch (_: Exception) { null }
             val userRegion = java.util.Locale.getDefault().country
             val regionDto = providersResponse?.results?.get(userRegion)
-            val providers = regionDto?.let { region ->
-                com.example.watchbook.domain.model.WatchProviders(
-                    link = region.link,
-                    flatrate = (region.flatrate ?: emptyList()).map { dto ->
-                        com.example.watchbook.domain.model.WatchProvider(
-                            id = dto.providerId,
-                            name = dto.providerName,
-                            logoPath = dto.logoPath,
-                            displayPriority = dto.displayPriority
-                        )
-                    }.sortedBy { it.displayPriority },
-                    rent = (region.rent ?: emptyList()).map { dto ->
-                        com.example.watchbook.domain.model.WatchProvider(
-                            id = dto.providerId,
-                            name = dto.providerName,
-                            logoPath = dto.logoPath,
-                            displayPriority = dto.displayPriority
-                        )
-                    }.sortedBy { it.displayPriority },
-                    buy = (region.buy ?: emptyList()).map { dto ->
-                        com.example.watchbook.domain.model.WatchProvider(
-                            id = dto.providerId,
-                            name = dto.providerName,
-                            logoPath = dto.logoPath,
-                            displayPriority = dto.displayPriority
-                        )
-                    }.sortedBy { it.displayPriority }
-                )
-            }
+            val providers = regionDto?.toWatchProviders()
             base.copy(userRegionProviders = providers)
         } catch (e: Exception) {
             Timber.e(e, "Failed to load movie details for ID: $movieId")

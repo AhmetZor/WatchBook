@@ -1,9 +1,7 @@
 package com.example.watchbook.ui.detail
 
 import android.os.Bundle
-import android.content.Intent
 import android.text.TextUtils
-import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -21,7 +19,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayoutMediator
-import kotlin.math.max
 import coil.load
 import com.example.watchbook.R
 import com.example.watchbook.MainActivity
@@ -30,7 +27,6 @@ import com.google.android.material.tabs.TabLayout
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.utils.YouTubePlayerTracker
-import androidx.activity.addCallback
 import androidx.core.view.doOnLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
@@ -75,7 +71,6 @@ class DetailFragment : Fragment() {
     // YouTube Player
     private var youtubePlayer: YouTubePlayer? = null
     private var currentVideoId: String? = null
-    private var isPlayerFullScreen: Boolean = false
     private val youTubeTracker = YouTubePlayerTracker()
 
     // Adapters
@@ -165,7 +160,7 @@ class DetailFragment : Fragment() {
                             layoutManager = GridLayoutManager(context, 3).apply {
                                 // Center items by making the last row items spaced evenly
                                 spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                                    override fun getSpanSize(position: Int): Int {
+                                override fun getSpanSize(position: Int): Int {
                                         // Default each item is 1 span
                                         return 1
                                     }
@@ -177,9 +172,9 @@ class DetailFragment : Fragment() {
                             setPadding(24, 0, 24, 0)
                             addItemDecoration(object : RecyclerView.ItemDecoration() {
                                 override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
-                                    val position = parent.getChildAdapterPosition(view)
+                                    val adapterPos = parent.getChildAdapterPosition(view)
                                     val spanCount = 3
-                                    val column = position % spanCount
+                                    val column = adapterPos % spanCount
                                     val spacing = 12
                                     outRect.left = spacing - column * spacing / spanCount
                                     outRect.right = (column + 1) * spacing / spanCount
@@ -218,9 +213,9 @@ class DetailFragment : Fragment() {
 
         TabLayoutMediator(bottomTabLayout, bottomViewPager) { tab, pos ->
             tab.text = when (pos) {
-                0 -> "Related"
-                1 -> "Credits"
-                else -> "Reviews"
+                0 -> getString(R.string.tab_related)
+                1 -> getString(R.string.tab_credits)
+                else -> getString(R.string.tab_reviews)
             }
         }.attach()
 
@@ -255,7 +250,7 @@ class DetailFragment : Fragment() {
             viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.NOT_INTERESTED)
             watchStateMenu.isVisible = false
         }
-        binding.root.findViewById<com.google.android.material.button.MaterialButton>(com.example.watchbook.R.id.menuFavouriteButton)?.setOnClickListener {
+        binding.root.findViewById<com.google.android.material.button.MaterialButton>(R.id.menuFavouriteButton)?.setOnClickListener {
             viewModel.setWatchState(com.example.watchbook.domain.model.WatchState.FAVOURITE)
             watchStateMenu.isVisible = false
         }
@@ -390,20 +385,20 @@ class DetailFragment : Fragment() {
         updateActionButtonForState(movieDetails.watchState)
 
         // Overview with proper expand/collapse behavior
-        val overviewText = movieDetails.overview ?: "No overview available"
+        val overviewText = movieDetails.overview ?: getString(R.string.text_no_overview)
         val isLongOverview = overviewText.length > 150
         if (state.isOverviewExpanded) {
             movieOverview.text = overviewText
             movieOverview.maxLines = Integer.MAX_VALUE
             movieOverview.ellipsize = null
             expandOverviewButton.isVisible = isLongOverview
-            if (isLongOverview) expandOverviewButton.text = "Show less"
+            if (isLongOverview) expandOverviewButton.text = getString(R.string.read_less)
         } else {
             movieOverview.text = overviewText
             movieOverview.maxLines = 3
             movieOverview.ellipsize = TextUtils.TruncateAt.END
             expandOverviewButton.isVisible = isLongOverview
-            if (isLongOverview) expandOverviewButton.text = "Read more"
+            if (isLongOverview) expandOverviewButton.text = getString(R.string.read_more)
         }
 
         // Year button
@@ -414,8 +409,10 @@ class DetailFragment : Fragment() {
         binding.root.findViewById<TextView>(R.id.ratingChip)?.let { chip ->
             chip.text = "★ ${String.format("%.1f", movieDetails.voteAverage)} (${movieDetails.voteCount})"
         }
-            binding.root.findViewById<TextView>(R.id.originalLanguageChip)?.let { chip ->
-            chip.text = getLanguageDisplayName(movieDetails.originalLanguage)
+        binding.root.findViewById<TextView>(R.id.originalLanguageChip)?.let { chip ->
+            val language = getLanguageDisplayName(movieDetails.originalLanguage)
+            val runtime = movieDetails.runtime?.takeIf { it > 0 }
+            chip.text = if (runtime != null) "$language • ${runtime}m" else language
         }
         renderProviders(movieDetails)
     }
@@ -423,7 +420,7 @@ class DetailFragment : Fragment() {
     private fun getLanguageDisplayName(code: String?): String {
         if (code.isNullOrBlank()) return "Unknown"
         return try {
-            val language = Locale(code.lowercase(Locale.ROOT))
+            val language = Locale.forLanguageTag(code.lowercase(Locale.ROOT))
             val name = language.getDisplayLanguage(Locale.ENGLISH)
             if (name.isNullOrBlank()) code.uppercase(Locale.ROOT) else name.replaceFirstChar { c ->
                 if (c.isLowerCase()) c.titlecase(Locale.ENGLISH) else c.toString()
@@ -438,35 +435,35 @@ class DetailFragment : Fragment() {
         val watchStateMenu = binding.watchStateMenu
         when (state) {
             com.example.watchbook.domain.model.WatchState.NONE -> {
-                actionStateButton.text = "Add to list"
-                actionStateButton.setIconResource(com.example.watchbook.R.drawable.ic_add)
+                actionStateButton.text = getString(R.string.watch_action_add_to_list)
+                actionStateButton.setIconResource(R.drawable.ic_add)
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.holo_orange_light, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.black, null))
                 watchStateMenu.isVisible = false
             }
             com.example.watchbook.domain.model.WatchState.WILL_WATCH -> {
-                actionStateButton.text = "Delete from Will Watch"
+                actionStateButton.text = getString(R.string.watch_action_remove_will_watch)
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
                 watchStateMenu.isVisible = false
             }
             com.example.watchbook.domain.model.WatchState.WATCHED -> {
-                actionStateButton.text = "Delete from Watched"
+                actionStateButton.text = getString(R.string.watch_action_remove_watched)
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
                 watchStateMenu.isVisible = false
             }
             com.example.watchbook.domain.model.WatchState.NOT_INTERESTED -> {
-                actionStateButton.text = "Delete from Not Interested"
+                actionStateButton.text = getString(R.string.watch_action_remove_not_interested)
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
                 watchStateMenu.isVisible = false
             }
             com.example.watchbook.domain.model.WatchState.FAVOURITE -> {
-                actionStateButton.text = "Delete from Favourite"
+                actionStateButton.text = getString(R.string.watch_action_remove_favourite)
                 actionStateButton.icon = null
                 actionStateButton.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
                 actionStateButton.setTextColor(resources.getColor(android.R.color.white, null))
@@ -565,8 +562,8 @@ class DetailFragment : Fragment() {
         movieDetails.genres.forEach { genre ->
             val chip = Chip(requireContext()).apply {
                 text = genre.name
-                setChipBackgroundColorResource(com.example.watchbook.R.color.chip_surface_bg)
-                setTextColor(androidx.core.content.ContextCompat.getColor(context, com.example.watchbook.R.color.chip_surface_text))
+                setChipBackgroundColorResource(R.color.chip_surface_bg)
+                setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.chip_surface_text))
                 chipStrokeWidth = (resources.displayMetrics.density * 1)
                 val outline = com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutline)
                 chipStrokeColor = android.content.res.ColorStateList.valueOf(outline)
@@ -611,7 +608,7 @@ class DetailFragment : Fragment() {
                 crossfade(true)
             }
             iv.setOnClickListener {
-                openProviderApp(provider, details.userRegionProviders?.link)
+                openProviderApp(provider, providers.link)
             }
             row.addView(iv)
         }
@@ -633,7 +630,7 @@ class DetailFragment : Fragment() {
         reviewsAdapter.submitList(state.reviews)
 
         // Update Reviews tab title with count
-        bottomTabLayout.getTabAt(2)?.text = "Reviews (${state.reviews.size})"
+        bottomTabLayout.getTabAt(2)?.text = getString(R.string.tab_reviews_count, state.reviews.size)
 
         // Adjust height after data updates
         bottomViewPager.post { updateBottomViewPagerHeight() }

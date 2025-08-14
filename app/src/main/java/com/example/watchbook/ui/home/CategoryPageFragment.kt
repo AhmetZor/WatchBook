@@ -15,6 +15,9 @@ import com.example.watchbook.domain.model.Movie
 import com.example.watchbook.domain.model.MovieCategory
 import com.example.watchbook.ui.components.FullScreenMovieCardManager
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import com.example.watchbook.utils.NetworkMonitor
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -28,9 +31,11 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: MovieListAdapter
     private lateinit var fullScreenManager: FullScreenMovieCardManager
-    private var isDataCollectionStarted = false
     private var hasRestoredScroll = false
     private var pendingRestoreState: android.os.Parcelable? = null
+    @Inject lateinit var networkMonitor: NetworkMonitor
+    private var wasOffline = false
+    private var offlineSnackbar: Snackbar? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,7 +61,7 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
 
         val onMovieClick: (Movie) -> Unit = { movie ->
             saveCurrentScroll()
-            val bundle = android.os.Bundle().apply { putInt("movieId", movie.id) }
+            val bundle = Bundle().apply { putInt("movieId", movie.id) }
             findNavController().navigate(R.id.action_home_to_detail, bundle)
         }
         // Deprecated toggle/isWatched callbacks are unused; full-screen interaction invokes explicit setMovieWatchState
@@ -78,76 +83,77 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         pendingRestoreState = viewModel.getSavedListLayoutManagerState(category)
         recyclerView.post { restoreSavedScrollIfNeeded() }
 
-        // Re-apply restoration after first data load
-        adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
-            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                restoreSavedScrollIfNeeded()
+        // Restore after first load via adapter load state
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                launch {
+                    adapter.loadStateFlow.collectLatest { loadState ->
+                        val isReady = loadState.refresh is androidx.paging.LoadState.NotLoading && adapter.itemCount > 0
+                        if (isReady) restoreSavedScrollIfNeeded()
+                    }
+                }
             }
-            override fun onChanged() {
-                restoreSavedScrollIfNeeded()
-            }
-        })
+        }
 
         Timber.d("View created for category: ${category::class.simpleName}")
 
-        // Start collecting data only when the fragment is properly attached
-        // Use post to ensure the fragment is fully initialized
-        view.post {
-            if (isAdded && !isDetached && !isDataCollectionStarted) {
-                Timber.d("Posting data collection start for category: ${category::class.simpleName}")
-                startDataCollection()
-            } else {
-                Timber.d("Skipping data collection start for category: ${category::class.simpleName} - isAdded: $isAdded, isDetached: $isDetached, isDataCollectionStarted: $isDataCollectionStarted")
+        // Start collecting immediately with lifecycle awareness
+        startDataCollection()
+
+        // Connectivity: prompt retry and auto-retry on regain
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                launch {
+                    networkMonitor.isOnline.collectLatest { online ->
+                        if (!online) {
+                            if (!wasOffline) {
+                                wasOffline = true
+                                offlineSnackbar = Snackbar
+                                    .make(view, getString(R.string.no_internet), Snackbar.LENGTH_INDEFINITE)
+                                    .setAction(R.string.retry) { adapter.retry() }
+                                offlineSnackbar?.show()
+                            }
+                        } else if (wasOffline) {
+                            wasOffline = false
+                            offlineSnackbar?.dismiss()
+                            offlineSnackbar = null
+                            Snackbar.make(view, getString(R.string.back_online), Snackbar.LENGTH_SHORT).show()
+                            adapter.retry()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private val scrollListener = object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+            super.onScrollStateChanged(recyclerView, newState)
+            if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                viewModel.saveListFirstVisiblePosition(category, lm.findFirstVisibleItemPosition())
+                viewModel.saveListLayoutManagerState(category, lm.onSaveInstanceState())
             }
         }
     }
     
     private fun startDataCollection() {
-        if (!isAdded || isDetached) {
-            Timber.w("Fragment not properly attached, skipping data collection")
-            return
-        }
-        
-        if (isDataCollectionStarted) {
-            Timber.w("Data collection already started for category: ${category::class.simpleName}")
-            return
-        }
-        
-        // Add a small delay to prevent all fragments from starting data collection simultaneously
+        Timber.d("Starting data collection for category: ${category::class.simpleName}")
         viewLifecycleOwner.lifecycleScope.launch {
-            kotlinx.coroutines.delay(100) // Small delay to stagger fragment initialization
-            
-            if (!isAdded || isDetached) {
-                Timber.w("Fragment detached during delay, skipping data collection")
-                return@launch
-            }
-            
-            isDataCollectionStarted = true
-            Timber.d("Starting data collection for category: ${category::class.simpleName}")
-            
             viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 try {
-                    // Create a fresh collection each time to prevent conflicts
-                    if (isAdded && !isDetached) {
-                        // Use a fresh Flow each time to prevent collection conflicts
-                        val moviesFlow = viewModel.getCachedMoviesForCategory(category)
-                        
-                         Timber.d("Starting to collect from Flow for category: ${category::class.simpleName}")
-                        
-                        moviesFlow.collectLatest { paging: androidx.paging.PagingData<Movie> ->
-                            if (isAdded && !isDetached) {
-                                try {
-                                     Timber.d("Received paging data for category: ${category::class.simpleName}")
-                                    adapter.submitData(paging)
-                                    recyclerView.post { restoreSavedScrollIfNeeded() }
-                                } catch (e: Exception) {
-                                     Timber.e(e, "Error submitting data to adapter for category: ${category::class.simpleName}")
-                                }
-                            }
+                    val moviesFlow = viewModel.getCachedMoviesForCategory(category)
+                    Timber.d("Starting to collect from Flow for category: ${category::class.simpleName}")
+                    moviesFlow.collectLatest { paging: androidx.paging.PagingData<Movie> ->
+                        try {
+                            Timber.d("Received paging data for category: ${category::class.simpleName}")
+                            adapter.submitData(paging)
+                        } catch (e: Exception) {
+                            Timber.e(e, "Error submitting data to adapter for category: ${category::class.simpleName}")
                         }
                     }
                 } catch (e: Exception) {
-                     Timber.e(e, "Error collecting movies for category: ${category::class.simpleName}")
+                    Timber.e(e, "Error collecting movies for category: ${category::class.simpleName}")
                 }
             }
         }
@@ -155,30 +161,25 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
     
     override fun onResume() {
         super.onResume()
-        // Only start data collection if it hasn't been started and the fragment is properly attached
-        // This is a fallback in case onViewCreated didn't trigger data collection
-        if (isAdded && !isDetached && !isDataCollectionStarted && ::adapter.isInitialized) {
-            Timber.d("Starting data collection from onResume for category: ${category::class.simpleName}")
-            startDataCollection()
-        }
+        // No-op: collection is bound to viewLifecycleOwner lifecycle
         recyclerView.post { restoreSavedScrollIfNeeded() }
     }
     
     override fun onDestroyView() {
         super.onDestroyView()
-        // Reset the data collection flag when fragment is destroyed
         saveCurrentScroll()
-        isDataCollectionStarted = false
+        recyclerView.removeOnScrollListener(scrollListener)
         if (this::fullScreenManager.isInitialized) {
             fullScreenManager.destroy()
         }
+        offlineSnackbar?.dismiss()
+        offlineSnackbar = null
         Timber.d("Fragment destroyed for category: ${category::class.simpleName}, reset data collection flag")
     }
     
     override fun onDestroy() {
         super.onDestroy()
         // Ensure cleanup when fragment is completely destroyed
-        isDataCollectionStarted = false
         Timber.d("Fragment completely destroyed for category: ${category::class.simpleName}")
     }
 
@@ -196,6 +197,8 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         if (recyclerView.layoutManager !is LinearLayoutManager) {
             recyclerView.layoutManager = LinearLayoutManager(requireContext())
         }
+        recyclerView.removeOnScrollListener(scrollListener)
+        recyclerView.addOnScrollListener(scrollListener)
     }
 
     private fun saveCurrentScroll() {
@@ -215,9 +218,21 @@ class CategoryPageFragment : Fragment(R.layout.page_category) {
         }
         // Only restore when we have content
         if (adapter.itemCount == 0) return
-        lm.onRestoreInstanceState(state)
-        Timber.d("Restored list LM state for ${category::class.simpleName}")
-        hasRestoredScroll = true
+
+        // Two-phase restore: jump to last known firstVisible to trigger prefetch, then restore LM state
+        val anchorPos = viewModel.getSavedListFirstVisiblePosition(category) ?: 0
+        lm.scrollToPositionWithOffset(anchorPos, 0)
+
+        // Post exact restore to next frame to give paging a chance to load target range
+        recyclerView.post {
+            try {
+                lm.onRestoreInstanceState(state)
+                Timber.d("Restored list LM state for ${category::class.simpleName}")
+            } catch (e: Exception) {
+                Timber.w(e, "LM precise restore failed; kept approximate position for ${category::class.simpleName}")
+            }
+            hasRestoredScroll = true
+        }
     }
 }
 

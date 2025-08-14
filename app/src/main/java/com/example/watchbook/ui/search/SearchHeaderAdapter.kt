@@ -3,7 +3,6 @@ package com.example.watchbook.ui.search
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.widget.addTextChangedListener
 import androidx.recyclerview.widget.RecyclerView
 import com.example.watchbook.databinding.ItemSearchHeaderBinding
 import com.example.watchbook.databinding.LayoutSearchFiltersBinding
@@ -38,13 +37,16 @@ class SearchHeaderAdapter(
     private var isSortVisible: Boolean = false
     private var isFilterVisible: Boolean = false
 
+    // Keep reference to the single bound header so we can update UI without rebinding
+    private var boundHolder: HeaderViewHolder? = null
+
     // Latest data for rendering
     private var latestFilters: SearchFilters = SearchFilters()
     private var availableGenres: List<Genre> = emptyList()
     private var availableProvidersCount: Int = 0
     private var availableGenresCount: Int = 0
     private var availableCountriesCount: Int = Country.getPopularCountries().size
-    private var availableStatusesCount: Int = WatchState.values().size
+    private var availableStatusesCount: Int = WatchState.entries.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HeaderViewHolder {
         val binding = ItemSearchHeaderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -54,6 +56,7 @@ class SearchHeaderAdapter(
     override fun getItemCount(): Int = 1
 
     override fun onBindViewHolder(holder: HeaderViewHolder, position: Int) {
+        boundHolder = holder
         holder.bind(isSortVisible, isFilterVisible, callbacks)
         holder.renderFilters(
             latestFilters,
@@ -65,32 +68,70 @@ class SearchHeaderAdapter(
         )
     }
 
+    override fun onViewRecycled(holder: HeaderViewHolder) {
+        super.onViewRecycled(holder)
+        if (boundHolder === holder) {
+            boundHolder = null
+        }
+    }
+
     fun setSortVisible(visible: Boolean) {
         isSortVisible = visible
-        notifyItemChanged(0)
+        boundHolder?.let { holder ->
+            // Update visibility directly to avoid rebinding that interrupts text input
+            holder.itemView.findViewById<View>(com.example.watchbook.R.id.sortPanelCard)?.visibility = if (visible) View.VISIBLE else View.GONE
+        } ?: run {
+            notifyItemChanged(0)
+        }
     }
 
     fun setFilterVisible(visible: Boolean) {
         isFilterVisible = visible
-        notifyItemChanged(0)
+        boundHolder?.let { holder ->
+            holder.itemView.findViewById<View>(com.example.watchbook.R.id.filterPanelCard)?.visibility = if (visible) View.VISIBLE else View.GONE
+        } ?: run {
+            notifyItemChanged(0)
+        }
     }
 
     fun updateAvailableGenres(genres: List<Genre>) {
         availableGenres = genres
         availableGenresCount = genres.size
-        notifyItemChanged(0)
+        boundHolder?.renderFilters(
+            latestFilters,
+            availableGenres,
+            availableProvidersCount,
+            availableGenresCount,
+            availableCountriesCount,
+            availableStatusesCount
+        ) ?: notifyItemChanged(0)
     }
 
     fun updateAvailableCounts(providersCount: Int, statusesCount: Int, countriesCount: Int) {
         availableProvidersCount = providersCount
         availableStatusesCount = statusesCount
         availableCountriesCount = countriesCount
-        notifyItemChanged(0)
+        boundHolder?.renderFilters(
+            latestFilters,
+            availableGenres,
+            availableProvidersCount,
+            availableGenresCount,
+            availableCountriesCount,
+            availableStatusesCount
+        ) ?: notifyItemChanged(0)
     }
 
     fun renderFilters(filters: SearchFilters) {
         latestFilters = filters
-        notifyItemChanged(0)
+        // Update the currently bound header directly to avoid losing focus in text fields
+        boundHolder?.renderFilters(
+            latestFilters,
+            availableGenres,
+            availableProvidersCount,
+            availableGenresCount,
+            availableCountriesCount,
+            availableStatusesCount
+        ) ?: notifyItemChanged(0)
     }
 
     class HeaderViewHolder(
@@ -158,21 +199,23 @@ class SearchHeaderAdapter(
         }
 
         private fun setupFilterPanel(callbacks: Callbacks) {
-            filterBinding.minYearInput.addTextChangedListener { _ ->
+            // Do NOT push updates to ViewModel on every keystroke; apply only when user taps Apply
+            filterBinding.applyFiltersButton.setOnClickListener {
                 callbacks.onYearRangeChanged(parseYearRange())
-            }
-            filterBinding.maxYearInput.addTextChangedListener { _ ->
-                callbacks.onYearRangeChanged(parseYearRange())
-            }
-            filterBinding.minLengthInput.addTextChangedListener { _ ->
                 callbacks.onLengthRangeChanged(parseLengthRange())
+                callbacks.onApplyFilters()
             }
-            filterBinding.maxLengthInput.addTextChangedListener { _ ->
-                callbacks.onLengthRangeChanged(parseLengthRange())
+            filterBinding.resetFiltersButton.setOnClickListener {
+                // Clear inputs locally to reflect reset immediately
+                if (filterBinding.minYearInput.text?.isNotEmpty() == true) filterBinding.minYearInput.setText("")
+                if (filterBinding.maxYearInput.text?.isNotEmpty() == true) filterBinding.maxYearInput.setText("")
+                if (filterBinding.minLengthInput.text?.isNotEmpty() == true) filterBinding.minLengthInput.setText("")
+                if (filterBinding.maxLengthInput.text?.isNotEmpty() == true) filterBinding.maxLengthInput.setText("")
+                // Explicitly clear ranges as part of reset
+                callbacks.onYearRangeChanged(null)
+                callbacks.onLengthRangeChanged(null)
+                callbacks.onResetFilters()
             }
-
-            filterBinding.applyFiltersButton.setOnClickListener { callbacks.onApplyFilters() }
-            filterBinding.resetFiltersButton.setOnClickListener { callbacks.onResetFilters() }
 
             filterBinding.addGenreButton.setOnClickListener { callbacks.onAddGenre() }
             filterBinding.addStreamingProviderButton.setOnClickListener { callbacks.onAddProvider() }
@@ -210,6 +253,38 @@ class SearchHeaderAdapter(
             availableCountriesCount: Int,
             availableStatusesCount: Int
         ) {
+            // Sync year inputs with filters
+            val yearRange = filters.yearRange
+            if (yearRange != null) {
+                val minText = yearRange.first.toString()
+                val maxText = yearRange.last.toString()
+                if (filterBinding.minYearInput.text?.toString() != minText) {
+                    filterBinding.minYearInput.setText(minText)
+                }
+                if (filterBinding.maxYearInput.text?.toString() != maxText) {
+                    filterBinding.maxYearInput.setText(maxText)
+                }
+            } else {
+                if (!filterBinding.minYearInput.text.isNullOrEmpty()) filterBinding.minYearInput.setText("")
+                if (!filterBinding.maxYearInput.text.isNullOrEmpty()) filterBinding.maxYearInput.setText("")
+            }
+
+            // Sync length inputs with filters
+            val lengthRange = filters.lengthRange
+            if (lengthRange != null) {
+                val minLenText = lengthRange.first.toString()
+                val maxLenText = lengthRange.last.toString()
+                if (filterBinding.minLengthInput.text?.toString() != minLenText) {
+                    filterBinding.minLengthInput.setText(minLenText)
+                }
+                if (filterBinding.maxLengthInput.text?.toString() != maxLenText) {
+                    filterBinding.maxLengthInput.setText(maxLenText)
+                }
+            } else {
+                if (!filterBinding.minLengthInput.text.isNullOrEmpty()) filterBinding.minLengthInput.setText("")
+                if (!filterBinding.maxLengthInput.text.isNullOrEmpty()) filterBinding.maxLengthInput.setText("")
+            }
+
             // Genres
             val selectedGenres = availableGenres.filter { filters.genres.contains(it.id) }
             renderGenreChips(selectedGenres)
@@ -222,7 +297,6 @@ class SearchHeaderAdapter(
 
             // Watch states
             renderStatusChips(filters.selectedWatchStates)
-            renderStatusDescription(filters.selectedWatchStates)
 
             // Add button visibility
             if (availableProvidersCount > 0) {
@@ -274,30 +348,13 @@ class SearchHeaderAdapter(
         private fun renderStatusChips(statuses: Set<WatchState>) {
             filterBinding.movieStatusChipGroup.removeAllViews()
             statuses.forEach { status ->
-                val chip = createRemovableChip(status.toLabel()) {
+                val chip = createRemovableChip(com.example.watchbook.ui.common.WatchStateUi.label(binding.root.context, status)) {
                     callbacks.onRemoveMovieStatus(status)
                 }
                 filterBinding.movieStatusChipGroup.addView(chip)
             }
         }
 
-        private fun renderStatusDescription(selected: Set<WatchState>) {
-            val description = when {
-                selected.isEmpty() -> "Showing all movies (no status filter)"
-                selected.size == 1 -> "Showing only ${selected.first().toLabel()} movies"
-                selected.size == 2 -> "Showing ${selected.first().toLabel()} and ${selected.last().toLabel()} movies"
-                else -> "Showing ${selected.size} specific movie statuses"
-            }
-            filterBinding.movieStatusDescription.text = description
-        }
-
-        private fun WatchState.toLabel(): String = when (this) {
-            WatchState.FAVOURITE -> "Favourite"
-            WatchState.WATCHED -> "Watched"
-            WatchState.WILL_WATCH -> "Will Watch"
-            WatchState.NOT_INTERESTED -> "Not Interested"
-            WatchState.NONE -> "Not Marked"
-        }
 
         private fun createRemovableChip(text: String, onRemove: () -> Unit): Chip {
             val chip = Chip(binding.root.context)

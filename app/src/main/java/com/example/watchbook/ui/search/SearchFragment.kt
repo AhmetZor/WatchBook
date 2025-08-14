@@ -29,6 +29,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import javax.inject.Inject
+import com.example.watchbook.utils.NetworkMonitor
+import com.google.android.material.snackbar.Snackbar
 
 @AndroidEntryPoint
 class SearchFragment : Fragment() {
@@ -38,6 +41,9 @@ class SearchFragment : Fragment() {
     private lateinit var searchAdapter: SearchMoviesAdapter
     private lateinit var headerAdapter: SearchHeaderAdapter
     private lateinit var fullScreenManager: FullScreenMovieCardManager
+    @Inject lateinit var networkMonitor: NetworkMonitor
+    private var wasOffline = false
+    private var offlineSnackbar: Snackbar? = null
 
     // ViewBinding
     private var _binding: FragmentSearchBinding? = null
@@ -62,7 +68,7 @@ class SearchFragment : Fragment() {
         val activityRoot = requireActivity().findViewById<ViewGroup>(android.R.id.content)
         fullScreenManager = FullScreenMovieCardManager(requireContext(), activityRoot)
         // Provide a simple genre resolver using SearchViewModel's availableGenres
-        activityRoot.setTag(com.example.watchbook.R.id.tag_genre_resolver, { ids: List<Int> ->
+        activityRoot.setTag(R.id.tag_genre_resolver, { ids: List<Int> ->
             val all = viewModel.availableGenres.value
             val names = ids.mapNotNull { id -> all.firstOrNull { it.id == id }?.name }
             if (names.isNotEmpty()) names.take(3).joinToString(" • ") else ""
@@ -76,6 +82,31 @@ class SearchFragment : Fragment() {
 
         // Apply any pre-selected filters passed via navigation
         handlePreSelectedFilters()
+
+        // Connectivity: show offline message and auto-retry when back online
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                launch {
+                    networkMonitor.isOnline.collectLatest { online ->
+                        if (!online) {
+                            if (!wasOffline) {
+                                wasOffline = true
+                                offlineSnackbar = Snackbar
+                                    .make(binding.root, getString(R.string.no_internet), Snackbar.LENGTH_INDEFINITE)
+                                    .setAction(R.string.retry) { searchAdapter.retry() }
+                                offlineSnackbar?.show()
+                            }
+                        } else if (wasOffline) {
+                            wasOffline = false
+                            offlineSnackbar?.dismiss()
+                            offlineSnackbar = null
+                            Snackbar.make(binding.root, getString(R.string.back_online), Snackbar.LENGTH_SHORT).show()
+                            searchAdapter.retry()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroyView() {
@@ -84,6 +115,8 @@ class SearchFragment : Fragment() {
         if (this::fullScreenManager.isInitialized) {
             fullScreenManager.destroy()
         }
+        offlineSnackbar?.dismiss()
+        offlineSnackbar = null
         _binding = null
         // No panel bindings to clear
     }
@@ -124,6 +157,10 @@ class SearchFragment : Fragment() {
         val movieClickHandler = { movie: Movie ->
             Timber.d("Navigating to detail for movie: ${movie.title}")
             try {
+                // Save current scroll state before navigating
+                val lm = binding.searchResultsRecycler.layoutManager as? LinearLayoutManager
+                viewModel.saveFirstVisiblePosition(lm?.findFirstVisibleItemPosition() ?: -1)
+                viewModel.saveListLayoutManagerState(lm?.onSaveInstanceState())
                 // Simple navigation without SafeArgs for now
                 val bundle = Bundle().apply { putInt("movieId", movie.id) }
                 findNavController().navigate(R.id.action_search_to_detail, bundle)
@@ -132,7 +169,7 @@ class SearchFragment : Fragment() {
             }
         }
 
-        val watchStateChangedHandler = { movie: Movie, watchState: com.example.watchbook.domain.model.WatchState ->
+        val watchStateChangedHandler = { movie: Movie, watchState: WatchState ->
             Timber.d("Watch state changed for movie: ${movie.title} to $watchState")
             viewModel.setMovieWatchState(movie, watchState)
         }
@@ -142,6 +179,8 @@ class SearchFragment : Fragment() {
             onWatchStateChanged = watchStateChangedHandler,
             fullScreenManager = fullScreenManager
         )
+        // Ensure RecyclerView state is restored only when we have content
+        searchAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
     }
 
     private fun setupRecyclerView() {
@@ -212,6 +251,20 @@ class SearchFragment : Fragment() {
         binding.searchResultsRecycler.apply {
             adapter = concat
             layoutManager = LinearLayoutManager(context)
+            // Keep animator simple to avoid jank during paging updates
+            itemAnimator = null
+            // Save scroll continuously
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    super.onScrollStateChanged(recyclerView, newState)
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                        val pos = lm.findFirstVisibleItemPosition()
+                        viewModel.saveFirstVisiblePosition(pos)
+                        viewModel.saveListLayoutManagerState(lm.onSaveInstanceState())
+                    }
+                }
+            })
         }
     }
 
@@ -219,7 +272,7 @@ class SearchFragment : Fragment() {
         // Configure app toolbar for Search screen
         val toolbar = (requireActivity() as MainActivity).getToolbar()
         toolbar.menu.clear()
-        toolbar.title = "Search"
+        toolbar.title = getString(R.string.title_search)
         // Set icon only if it's not already the same to reduce invalidations
         val backIcon = androidx.appcompat.content.res.AppCompatResources.getDrawable(requireContext(), R.drawable.ic_arrow_left)
         if (toolbar.navigationIcon !== backIcon) {
@@ -240,12 +293,6 @@ class SearchFragment : Fragment() {
         filterBtn.setOnClickListener { viewModel.toggleFilters() }
         sortBtn.setOnClickListener { viewModel.toggleSort() }
     }
-
-    private fun setupFilterPanel() { /* handled by header adapter */ }
-
-    private fun setupSortButton() { /* no-op; handled by toolbar */ }
-
-    private fun setupSortPanel() { /* handled by header adapter */ }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -293,24 +340,58 @@ class SearchFragment : Fragment() {
                         val isError = loadState.refresh is LoadState.Error
                         val isEmpty = loadState.refresh is LoadState.NotLoading && searchAdapter.itemCount == 0
 
+                        // Panel states
+                        val filtersExpanded = viewModel.isFiltersExpanded.value
+                        val sortExpanded = viewModel.isSortExpanded.value
+
+                        // Keep list attached/visible during refresh so state restoration can occur later
                         binding.loadingProgress.isVisible = isLoading
                         binding.errorState.isVisible = isError
-                        binding.emptyState.isVisible = isEmpty && !isLoading && !isError
-                        binding.searchResultsRecycler.isVisible = !isLoading && !isError && !isEmpty
+
+                        // Only show empty overlay when not loading/error and panels are collapsed
+                        val showEmpty = isEmpty && !isLoading && !isError && !filtersExpanded && !sortExpanded
+                        binding.emptyState.isVisible = showEmpty
+
+                        // Keep list visible if panels are expanded so header (filters/sort) remains interactive
+                        val shouldShowList = !isError && (filtersExpanded || sortExpanded || !showEmpty)
+                        binding.searchResultsRecycler.isVisible = shouldShowList
+
+                        if (showEmpty) {
+                            val currentQuery = viewModel.searchQuery.value
+                            val hasUserInput = currentQuery.isTextSearch() || currentQuery.hasFilters()
+                            binding.emptyState.findViewById<android.widget.TextView>(R.id.emptyStateTitle).text =
+                                if (hasUserInput) getString(R.string.text_no_results) else getString(R.string.title_start_search)
+                            binding.emptyState.findViewById<android.widget.TextView>(R.id.emptyStateMessage).text =
+                                if (hasUserInput) getString(R.string.text_try_adjust_filters) else getString(R.string.text_type_to_search)
+                        }
 
                         if (isError) {
                             val errorMsg = (loadState.refresh as LoadState.Error).error.message
-                            binding.errorMessage.text = errorMsg ?: "Unknown error occurred"
+                            binding.errorMessage.text = errorMsg ?: getString(R.string.text_unknown_error)
                         }
                         
-                        Timber.d("Adapter load state: isLoading=$isLoading, isError=$isError, isEmpty=$isEmpty, itemCount=${searchAdapter.itemCount}")
+                        // Attempt two-phase restore: jump to saved position early to trigger prefetch
+                        if (!isLoading && !isError) {
+                            val lm = binding.searchResultsRecycler.layoutManager as? LinearLayoutManager
+                            val savedPos = viewModel.getSavedFirstVisiblePosition()
+                            if (lm != null && savedPos >= 0 && savedPos < searchAdapter.itemCount) {
+                                lm.scrollToPositionWithOffset(savedPos, 0)
+                            }
+                            // If we have a precise LM state, try restoring it once NotLoading
+                            if (loadState.refresh is LoadState.NotLoading) {
+                                val state = viewModel.getSavedListLayoutManagerState()
+                                if (state != null) {
+                                    lm?.onRestoreInstanceState(state)
+                                }
+                            }
+                        }
+                        // Reduce noisy logs in production
                     }
                 }
                 
                 // Also observe ViewModel's loading state for better coordination
                 launch {
                     viewModel.isLoading.collectLatest { isLoading ->
-                        Timber.d("ViewModel loading state: $isLoading")
                         // Show/hide loading based on ViewModel state when adapter has no items
                         if (searchAdapter.itemCount == 0) {
                             binding.loadingProgress.isVisible = isLoading
@@ -326,15 +407,11 @@ class SearchFragment : Fragment() {
             searchAdapter.retry()
         }
     }
-
-    private fun updateSortButton(@Suppress("UNUSED_PARAMETER") sorting: SearchSorting) { /* no-op */ }
     
     private fun resetAllFilters() {
         // Clear the view model filters; header will re-render accordingly
         viewModel.clearFilters()
     }
-    
-    private fun setupAddButtons() { /* handled by header adapter */ }
     
     private fun showGenreSelectionDialog() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -345,11 +422,11 @@ class SearchFragment : Fragment() {
             val checkedItems = availableGenres.map { currentGenres.contains(it.id) }.toBooleanArray()
             
             AlertDialog.Builder(requireContext())
-                .setTitle("Select Genres")
+                .setTitle(R.string.dialog_select_genres)
                 .setMultiChoiceItems(genreNames, checkedItems) { _, which, isChecked ->
                     checkedItems[which] = isChecked
                 }
-                .setPositiveButton("Apply") { _, _ ->
+                .setPositiveButton(R.string.text_apply) { _, _ ->
                     val selectedGenreIds = availableGenres.filterIndexed { index, _ -> 
                         checkedItems[index] 
                     }.map { it.id }
@@ -358,7 +435,7 @@ class SearchFragment : Fragment() {
                     viewModel.updateFilters(newFilters)
                     // updateGenreChips(availableGenres.filter { selectedGenreIds.contains(it.id) }) // Chip update is handled by observer
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.text_cancel, null)
                 .show()
         }
     }
@@ -374,11 +451,11 @@ class SearchFragment : Fragment() {
             }.toBooleanArray()
             
             AlertDialog.Builder(requireContext())
-                .setTitle("Select Streaming Services")
+                .setTitle(R.string.dialog_select_streaming_services)
                 .setMultiChoiceItems(providerNames, checkedItems) { _, which, isChecked ->
                     checkedItems[which] = isChecked
                 }
-                .setPositiveButton("Apply") { _, _ ->
+                .setPositiveButton(R.string.text_apply) { _, _ ->
                     val selectedProviders = availableProviders.filterIndexed { index, _ -> 
                         checkedItems[index] 
                     }
@@ -387,7 +464,7 @@ class SearchFragment : Fragment() {
                     viewModel.updateFilters(newFilters)
                     // updateStreamingProviderChips(selectedProviders) // Chip update is handled by observer
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.text_cancel, null)
                 .show()
         }
     }
@@ -402,11 +479,11 @@ class SearchFragment : Fragment() {
         }.toBooleanArray()
         
         AlertDialog.Builder(requireContext())
-            .setTitle("Select Countries")
+            .setTitle(R.string.dialog_select_countries)
             .setMultiChoiceItems(countryNames, checkedItems) { _, which, isChecked ->
                 checkedItems[which] = isChecked
             }
-            .setPositiveButton("Apply") { _, _ ->
+            .setPositiveButton(R.string.text_apply) { _, _ ->
                 val selectedCountries = availableCountries.filterIndexed { index, _ -> 
                     checkedItems[index] 
                 }
@@ -415,7 +492,7 @@ class SearchFragment : Fragment() {
                 viewModel.updateFilters(newFilters)
                 // updateCountryChips(selectedCountries) // Chip update is handled by observer
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.text_cancel, null)
             .show()
     }
 
@@ -424,21 +501,21 @@ class SearchFragment : Fragment() {
             val availableStatuses = viewModel.availableWatchStates.value
             val currentSelectedStatuses = viewModel.filters.value.selectedWatchStates
 
-            val statusNames = availableStatuses.map { it.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() } }.toTypedArray()
+            val statusNames = availableStatuses.map { com.example.watchbook.ui.common.WatchStateUi.label(requireContext(), it) }.toTypedArray()
             val checkedItems = availableStatuses.map { currentSelectedStatuses.contains(it) }.toBooleanArray()
 
             AlertDialog.Builder(requireContext())
-                .setTitle("Select Movie Statuses")
+                .setTitle(R.string.dialog_select_movie_statuses)
                 .setMultiChoiceItems(statusNames, checkedItems) { _, which, isChecked ->
                     checkedItems[which] = isChecked
                 }
-                .setPositiveButton("Apply") { _, _ ->
+                .setPositiveButton(R.string.text_apply) { _, _ ->
                     val selectedStatuses = availableStatuses.filterIndexed { index, _ ->
                         checkedItems[index]
                     }.toSet()
                     viewModel.setWatchStateFilters(selectedStatuses)
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.text_cancel, null)
                 .show()
         }
     }

@@ -4,31 +4,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
-import androidx.paging.map
 import com.example.watchbook.domain.model.*
 import com.example.watchbook.domain.repository.SearchRepository
+import com.example.watchbook.domain.repository.GenresRepository
 import com.example.watchbook.domain.repository.MovieRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val searchRepository: SearchRepository,
-    private val movieRepository: MovieRepository
+    private val movieRepository: MovieRepository,
+    private val genresRepository: GenresRepository
 ) : ViewModel() {
-
-    // Current search query state
-    private val _searchQuery = MutableStateFlow(SearchQuery())
-    val searchQuery: StateFlow<SearchQuery> = _searchQuery
-
-    // Search text input
-    private val _searchText = MutableStateFlow("")
-    val searchText: StateFlow<String> = _searchText
 
     // Filter states
     private val _filters = MutableStateFlow(SearchFilters())
@@ -47,6 +39,15 @@ class SearchViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    // Search query and text state
+    private val _searchText: MutableStateFlow<String> = MutableStateFlow("")
+    private val _searchQuery: MutableStateFlow<SearchQuery> = MutableStateFlow(SearchQuery())
+    val searchQuery: StateFlow<SearchQuery> = _searchQuery
+
+    // Error message for UI feedback
+    private val _errorMessage: MutableStateFlow<String?> = MutableStateFlow(null)
+    val errorMessage: StateFlow<String?> = _errorMessage
+
     // Available options for filters
     private val _availableGenres = MutableStateFlow<List<Genre>>(emptyList())
     val availableGenres: StateFlow<List<Genre>> = _availableGenres
@@ -59,49 +60,33 @@ class SearchViewModel @Inject constructor(
     )
     val availableWatchStates: StateFlow<List<WatchState>> = _availableWatchStates
 
-    // Error state
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage
+    // Scroll state preservation for RecyclerView (saved across view recreation)
+    private var savedListLayoutManagerState: android.os.Parcelable? = null
+    private var savedFirstVisiblePosition: Int = -1
 
     /** Reactive search results that update when search query changes */
     @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     val searchResults: Flow<PagingData<Movie>> = _searchQuery
         .debounce(300)
         .distinctUntilChanged()
-        .flatMapLatest { query ->
+        .flatMapLatest { query: SearchQuery ->
             Timber.d("Executing search for: $query")
-            _isLoading.value = true
-            
-            // Add timeout to prevent loading from getting stuck
-            viewModelScope.launch {
-                delay(10000) // 10 second timeout
-                if (_isLoading.value) {
-                    Timber.w("Search timeout reached, forcing loading to false")
-                    _isLoading.value = false
+            searchRepository.searchMovies(query)
+                .onStart {
+                    _isLoading.value = true
+                    Timber.d("Search started for query: $query")
                 }
-            }
-            
-            try {
-                searchRepository.searchMovies(query)
-                    .cachedIn(viewModelScope)
-                    .onStart { 
-                        Timber.d("Search started for query: $query")
-                    }
-                    .onCompletion { 
-                        Timber.d("Search completed for query: $query")
-                        _isLoading.value = false
-                    }
-                    .catch { e ->
-                        Timber.e(e, "Search failed for query: $query")
-                        _isLoading.value = false
-                        throw e
-                    }
-            } catch (e: Exception) {
-                Timber.e(e, "Search failed for query: $query")
-                _isLoading.value = false
-                throw e
-            }
+                .onCompletion {
+                    _isLoading.value = false
+                    Timber.d("Search completed for query: $query")
+                }
+                .catch { e ->
+                    _isLoading.value = false
+                    Timber.e(e, "Search failed for query: $query")
+                    throw e
+                }
         }
+        .cachedIn(viewModelScope)
 
     init {
         loadInitialData()
@@ -109,6 +94,20 @@ class SearchViewModel @Inject constructor(
         // Initialize with popular movies
         updateSearchQuery()
     }
+
+    // region Scroll state save/restore
+    fun saveListLayoutManagerState(state: android.os.Parcelable?) {
+        savedListLayoutManagerState = state
+    }
+
+    fun getSavedListLayoutManagerState(): android.os.Parcelable? = savedListLayoutManagerState
+
+    fun saveFirstVisiblePosition(position: Int) {
+        savedFirstVisiblePosition = position
+    }
+
+    fun getSavedFirstVisiblePosition(): Int = savedFirstVisiblePosition
+    // endregion
 
     /** Update search text */
     fun updateSearchText(text: String) {
@@ -155,12 +154,6 @@ class SearchViewModel @Inject constructor(
         updateSearchQuery()
     }
 
-    /** Clear search text */
-    fun clearSearch() {
-        _searchText.value = ""
-        updateSearchQuery()
-    }
-
     /** Apply current search and filters */
     fun applySearch() {
         updateSearchQuery()
@@ -189,20 +182,8 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    fun toggleStreamingProvider(provider: StreamingProvider) {
-        val currentProviders = _filters.value.streamingProviders.toMutableList()
-        if (currentProviders.contains(provider)) {
-            currentProviders.remove(provider)
-        } else {
-            currentProviders.add(provider)
-        }
-        updateFilters(_filters.value.copy(streamingProviders = currentProviders))
-    }
-    
-    // toggleWatched removed in domain; use setMovieWatchState
-
     // Enhanced method to set specific watch state
-    fun setMovieWatchState(movie: Movie, watchState: com.example.watchbook.domain.model.WatchState) {
+    fun setMovieWatchState(movie: Movie, watchState: WatchState) {
         viewModelScope.launch {
             try {
                 val success = movieRepository.setMovieWatchState(movie.id, watchState)
@@ -217,14 +198,6 @@ class SearchViewModel @Inject constructor(
             } catch (e: Exception) {
                 Timber.e(e, "Error setting watch state for ${movie.title}")
             }
-        }
-    }
-
-    fun addStreamingProviderFilter(provider: StreamingProvider) {
-        val currentProviders = _filters.value.streamingProviders.toMutableList()
-        if (!currentProviders.any { it.id == provider.id }) {
-            currentProviders.add(provider)
-            updateFilters(_filters.value.copy(streamingProviders = currentProviders))
         }
     }
     
@@ -242,38 +215,11 @@ class SearchViewModel @Inject constructor(
         updateFilters(_filters.value.copy(lengthRange = range))
     }
 
-    fun addCountryFilter(country: Country) {
-        val currentCountries = _filters.value.countries.toMutableList()
-        if (!currentCountries.any { it.code == country.code }) {
-            currentCountries.add(country)
-            updateFilters(_filters.value.copy(countries = currentCountries))
-        }
-    }
 
     fun removeCountryFilter(countryCode: String) {
         val currentCountries = _filters.value.countries.toMutableList()
         if (currentCountries.removeAll { it.code == countryCode }) {
             updateFilters(_filters.value.copy(countries = currentCountries))
-        }
-    }
-
-
-
-    fun addMovieStatusFilter(status: WatchState) {
-        val currentFilters = _filters.value
-        val newStatuses = currentFilters.selectedWatchStates.toMutableSet()
-        // If "all" were previously selected, and we add one, it means we are now specifically selecting.
-        // However, the common UX is that if "all" are selected, adding one doesn't change from "all"
-        // unless you are in a dedicated selection UI.
-        // For chip dismissal, remove is more direct. For adding from a dialog, add is direct.
-
-        // If your default is ALL selected, adding one might not make sense unless you clear others.
-        // It's more typical to REMOVE a status to DE-SELECT it from the "all selected" default.
-        // Or, if you have a dialog, the dialog would set the *entire* new set of selected statuses.
-
-        // Let's assume for now these are called from a selection dialog or for chip management
-        if (newStatuses.add(status)) { // Add if not already present
-            updateFilters(currentFilters.copy(selectedWatchStates = newStatuses))
         }
     }
 
@@ -298,57 +244,10 @@ class SearchViewModel @Inject constructor(
     // Alias for updated UI call
     fun setWatchStateFilters(states: Set<WatchState>) = setMovieStatusFilters(states)
 
-    // Toggle might be useful if clicking a chip in a "current filters" display area
-    // directly toggles its presence, and if it's the last one, it resets to "all".
-    fun toggleMovieStatusFilter(status: WatchState) {
-        val currentFilters = _filters.value
-        var newStatuses = currentFilters.selectedWatchStates.toMutableSet()
-
-        if (newStatuses.contains(status)) {
-            newStatuses.remove(status)
-            // Allow empty set - don't force reset to all statuses
-        } else {
-            newStatuses.add(status)
-        }
-        
-        Timber.d("Toggling watch state filter: $status. Current filters: $newStatuses")
-        // Reset loading state before updating filters to prevent stuck loading
-        _isLoading.value = false
-        updateFilters(currentFilters.copy(selectedWatchStates = newStatuses))
-        Timber.d("Toggled watch state filter: $status. Current filters: $newStatuses")
-    }
-
-
-    /** Clear error message */
-    fun clearError() {
-        _errorMessage.value = null
-    }
-    
-    /** Get a human-readable description of current movie status filters */
-    fun getWatchStateFilterDescription(): String {
-        val statuses = _filters.value.selectedWatchStates
-        return when {
-            statuses.isEmpty() -> "Showing all movies (no status filter)"
-            statuses.size == 1 -> "Showing only ${statuses.first()} movies"
-            statuses.size == 2 -> "Showing ${statuses.first()} and ${statuses.last()} movies"
-            else -> "Showing ${statuses.size} specific movie statuses"
-        }
-    }
-    
-    /** Debug: Log current filter state */
-    fun logCurrentFilterState() {
-        val filters = _filters.value
-        Timber.d("Current filter state:")
-        Timber.d("  - Watch states: ${filters.selectedWatchStates}")
-        Timber.d("  - Genres: ${filters.genres}")
-        Timber.d("  - Countries: ${filters.countries}")
-        Timber.d("  - Year range: ${filters.yearRange}")
-        Timber.d("  - Length range: ${filters.lengthRange}")
-    }
-
     private fun updateSearchQuery() {
+        val searchTextValue = _searchText.value
         val query = SearchQuery(
-            text = _searchText.value.takeIf { it.isNotBlank() },
+            text = if (searchTextValue.isNotBlank()) searchTextValue else null,
             filters = _filters.value,
             sorting = _sorting.value
         )
@@ -363,8 +262,13 @@ class SearchViewModel @Inject constructor(
     private fun loadInitialData() {
         viewModelScope.launch {
             try {
-                // Load available genres
-                val genres = emptyList<Genre>()
+                // Load available genres from repository
+                val genres = try {
+                    genresRepository.getAllGenres()
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to fetch genres in loadInitialData; defaulting to empty list")
+                    emptyList()
+                }
                 _availableGenres.value = genres
                 Timber.d("Loaded ${genres.size} available genres")
                 
@@ -380,23 +284,27 @@ class SearchViewModel @Inject constructor(
         }
     }
     
-    suspend fun getAvailableGenres(): List<Genre> = _availableGenres.value
-    
-    suspend fun getAvailableStreamingProviders(): List<StreamingProvider> = _availableStreamingProviders.value
-    
-    /** Get count of available streaming providers for UI logic */
-    fun getAvailableStreamingProvidersCount(): Int {
-        return _availableStreamingProviders.value.size
+    suspend fun getAvailableGenres(): List<Genre> {
+        // If not loaded yet, fetch synchronously here to ensure callers (like pre-selected genre handling)
+        // can proceed reliably.
+        if (_availableGenres.value.isEmpty()) {
+            return try {
+                val genres = genresRepository.getAllGenres()
+                _availableGenres.value = genres
+                genres
+            } catch (e: Exception) {
+                Timber.e(e, "getAvailableGenres: failed to fetch genres")
+                emptyList()
+            }
+        }
+        return _availableGenres.value
     }
     
+    fun getAvailableStreamingProviders(): List<StreamingProvider> = _availableStreamingProviders.value
+
     /** Get count of available watch states for UI logic */
     fun getAvailableWatchStatesCount(): Int {
         return _availableWatchStates.value.size
-    }
-    
-    /** Get count of available genres for UI logic */
-    fun getAvailableGenresCount(): Int {
-        return _availableGenres.value.size
     }
     
     /** Get count of available countries for UI logic */
@@ -408,15 +316,5 @@ class SearchViewModel @Inject constructor(
     fun resetLoadingState() {
         Timber.d("Manually resetting loading state")
         _isLoading.value = false
-    }
-    
-    /** Reset search and loading state completely */
-    fun resetSearch() {
-        Timber.d("Resetting search completely")
-        _isLoading.value = false
-        _searchQuery.value = SearchQuery()
-        _searchText.value = ""
-        _filters.value = SearchFilters()
-        _sorting.value = SearchSorting()
     }
 }
